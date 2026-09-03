@@ -1051,6 +1051,8 @@ const zhHansCN = {
         codexConfigHint: '合并到 <path>~/.codex/config.toml</path>。',
         codexConfigHintWindows: '合并到 <path>%USERPROFILE%\\.codex\\config.toml</path>。',
         codexAuthHint: '将 Floway provider token 保存在该配置旁，不影响官方账号登录。',
+        flowayCli: 'floway-cli',
+        flowayCliHint: '安装脚本会下载 floway CLI，并一次性配置上述所有 Agent；之后可用 <path>floway update</path> 和 <path>floway uninstall</path> 管理。',
       },
       agentSetup: {
         agent: 'Agent',

@@ -1060,6 +1060,8 @@ const en = {
         codexConfigHint: 'Merge into <path>~/.codex/config.toml</path>.',
         codexConfigHintWindows: 'Merge into <path>%USERPROFILE%\\.codex\\config.toml</path>.',
         codexAuthHint: 'Store the Floway provider token beside that config, leaving the official account login alone.',
+        flowayCli: 'floway-cli',
+        flowayCliHint: 'The installer downloads the floway CLI and configures every agent above in one pass; manage it later with <path>floway update</path> and <path>floway uninstall</path>.',
       },
       agentSetup: {
         agent: 'Agent',

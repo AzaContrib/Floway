@@ -140,6 +140,7 @@ interface LeaseResponse {
     codex: { sh: string; ps1: string };
     pi: { sh: string; ps1: string };
     omp: { sh: string; ps1: string };
+    'floway-cli': { sh: string; ps1: string };
   };
 }
 
@@ -292,6 +293,17 @@ test('POST retries a token collision without masking unrelated failures', async 
 
 // --- public serve ---
 
+test('GET serves rendered floway-cli bash and powershell scripts', async () => {
+  const h = harness();
+  const lease = await create(h);
+  const sh = await (await h.request(lease.scripts['floway-cli'].sh, { method: 'GET' })).text();
+  expect(sh).toContain("SETUP_API_KEY='raw-key'");
+  expect(sh).toContain("main 'floway-cli' \"$@\"");
+
+  const ps1 = await (await h.request(lease.scripts['floway-cli'].ps1, { method: 'GET' })).text();
+  expect(ps1).toContain("$SetupApiKey = 'raw-key'");
+  expect(ps1).toContain("Main 'floway-cli'");
+});
 test('near-miss public URLs are consumed before host middleware can log their token', async () => {
   const token = 'a'.repeat(43);
   const downstream = vi.fn();

@@ -44,6 +44,18 @@ describe('renderShellPrefix', () => {
     expect(prefix).toContain("SETUP_CODEX_MODEL='x\ny\t€🚀'");
   });
 
+  test('renders only the API key and label for floway-cli', () => {
+    const prefix = renderShellPrefix({ agent: 'floway-cli', apiKey: 'sk-raw-key', apiKeyName: 'Primary key', configuration: fullConfiguration });
+    expect(prefix).toBe([
+      'set +x',
+      "SETUP_API_KEY='sk-raw-key'",
+      "SETUP_API_KEY_NAME='Primary key'",
+      '',
+    ].join('\n'));
+    expect(prefix).not.toContain('SETUP_CLAUDE_');
+    expect(prefix).not.toContain('SETUP_CODEX_');
+  });
+
   test('flattens control characters in the API key label before it reaches terminal metadata', () => {
     const prefix = renderShellPrefix({ agent: 'claude', apiKey: 'key', apiKeyName: 'CI\n\x1b[2J', configuration: fullConfiguration });
     expect(prefix).toContain("SETUP_API_KEY_NAME='CI  [2J'");
@@ -60,5 +72,17 @@ describe('renderPowerShellPrefix', () => {
     });
     expect(prefix).toContain("$SetupApiKey = 'a''b'");
     expect(prefix).toContain("$SetupCodexModel = 'x\ny\t€🚀'");
+  });
+
+  test('renders only the API key and label for floway-cli', () => {
+    const prefix = renderPowerShellPrefix({ agent: 'floway-cli', apiKey: 'sk-raw-key', apiKeyName: 'Primary key', configuration: fullConfiguration });
+    expect(prefix).toBe([
+      'Set-PSDebug -Off',
+      "$SetupApiKey = 'sk-raw-key'",
+      "$SetupApiKeyName = 'Primary key'",
+      '',
+    ].join('\n'));
+    expect(prefix).not.toContain('$SetupClaude');
+    expect(prefix).not.toContain('$SetupCodex');
   });
 });

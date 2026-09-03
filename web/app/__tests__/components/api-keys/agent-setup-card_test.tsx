@@ -41,6 +41,7 @@ const lease = (apiKeyId: string): AgentSetupLease => ({
     codex: { sh: '/codex.sh', ps1: '/codex.ps1' },
     pi: { sh: '/pi.sh', ps1: '/pi.ps1' },
     omp: { sh: '/omp.sh', ps1: '/omp.ps1' },
+    'floway-cli': { sh: '/floway-cli.sh', ps1: '/floway-cli.ps1' },
   },
 });
 
@@ -112,6 +113,11 @@ describe('Agent Setup card fields', () => {
     expect(screen.getByRole<HTMLInputElement>('spinbutton', { name: 'Maximum retries' }).value).toBe('0');
   });
 
+  it('renders floway-cli tab with overview copy', () => {
+    renderInApp(<Host />);
+    act(() => { screen.getByRole('tab', { name: 'floway-cli' }).click(); });
+    expect(screen.getByText(/The installer downloads the floway CLI/i)).toBeTruthy();
+  });
   it('keeps the configuration on screen while another key is being leased', () => {
     // The lease request for the newly picked key never answers, and that window
     // is what the card used to spend showing a stale local copy of the form.
