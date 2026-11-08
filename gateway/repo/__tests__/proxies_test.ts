@@ -30,6 +30,8 @@ const upstreamFixture = (id: string, proxyFallbackList: ProxyFallbackEntry[]): U
   config: { baseUrl: 'https://example.test', apiKey: 'sk', endpoints: { openaiChatCompletions: {} } },
   state: null,
   optionOverrides: {},
+  modelFilterMode: 'blacklist',
+  enabledPublicModelIds: [],
   disabledPublicModelIds: [],
   proxyFallbackList,
   modelPrefix: null,

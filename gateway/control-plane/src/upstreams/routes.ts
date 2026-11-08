@@ -30,6 +30,7 @@ import {
 import {
   isDirectFallbackId,
   normalizeProxyFallbackList,
+  type ModelFilterMode,
   type ProxyFallbackEntry,
   type UpstreamKind,
   type UpstreamModelConfig,
@@ -162,7 +163,9 @@ interface CreateUpstreamBodyFields {
   enabled?: boolean;
   usage_refresh_interval_minutes?: number;
   option_overrides?: UpstreamOptionOverrides;
+  model_filter_mode?: ModelFilterMode;
   disabled_public_model_ids?: string[];
+  enabled_public_model_ids?: string[];
   proxy_fallback_list?: ProxyFallbackEntry[];
   model_prefix?: ModelPrefixConfig | null;
   hue: number;
@@ -468,7 +471,9 @@ export const createUpstreamRouteHandlers = <Registrations extends readonly AnyUp
       createdAt: now,
       updatedAt: now,
       optionOverrides: body.option_overrides ?? {},
+      modelFilterMode: body.model_filter_mode ?? 'blacklist',
       disabledPublicModelIds: body.disabled_public_model_ids ?? [],
+      enabledPublicModelIds: body.enabled_public_model_ids ?? [],
       proxyFallbackList,
       modelPrefix,
       hue: body.hue,
@@ -511,7 +516,7 @@ export const createUpstreamRouteHandlers = <Registrations extends readonly AnyUp
 
     const body = c.req.valid('json');
     if (editLevel === 'models') {
-      const allowedTopLevel = new Set(['disabled_public_model_ids', 'manual_models']);
+      const allowedTopLevel = new Set(['model_filter_mode', 'disabled_public_model_ids', 'enabled_public_model_ids', 'manual_models']);
       const blockedTopLevel = Object.keys(body).filter(key => !allowedTopLevel.has(key));
       if (blockedTopLevel.length > 0) {
         return c.json({ error: `Upstream.Edit.Models cannot change: ${blockedTopLevel.join(', ')}` }, 403);
@@ -551,7 +556,9 @@ export const createUpstreamRouteHandlers = <Registrations extends readonly AnyUp
       config: existing.config,
       state: existing.state,
       optionOverrides: existing.optionOverrides,
+      modelFilterMode: existing.modelFilterMode,
       disabledPublicModelIds: existing.disabledPublicModelIds,
+      enabledPublicModelIds: existing.enabledPublicModelIds,
       proxyFallbackList: existing.proxyFallbackList,
       modelPrefix: existing.modelPrefix,
       hue: existing.hue,
@@ -560,7 +567,9 @@ export const createUpstreamRouteHandlers = <Registrations extends readonly AnyUp
     if (body.enabled !== undefined) next = { ...next, enabled: body.enabled };
     if (body.usage_refresh_interval_minutes !== undefined) next = { ...next, usageRefreshIntervalMinutes: body.usage_refresh_interval_minutes };
     if (body.option_overrides !== undefined) next = { ...next, optionOverrides: body.option_overrides };
+    if (body.model_filter_mode !== undefined) next = { ...next, modelFilterMode: body.model_filter_mode };
     if (body.disabled_public_model_ids !== undefined) next = { ...next, disabledPublicModelIds: body.disabled_public_model_ids };
+    if (body.enabled_public_model_ids !== undefined) next = { ...next, enabledPublicModelIds: body.enabled_public_model_ids };
     if (body.proxy_fallback_list !== undefined) {
       const normalized = normalizeProxyFallbackList(body.proxy_fallback_list);
       const fallbackCheck = validateProxyFallbackList(normalized, knownProxyIds);

@@ -103,7 +103,7 @@ type ModelDetailTab = 'details' | 'options';
 
 // The form fields the models and options sections edit; every other field is
 // shown by the configuration section.
-const WORKSPACE_FIELDS: ReadonlySet<string> = new Set(['manualModels', 'disabledPublicModelIds', 'optionOverrides']);
+const WORKSPACE_FIELDS: ReadonlySet<string> = new Set(['manualModels', 'modelFilterMode', 'disabledPublicModelIds', 'enabledPublicModelIds', 'optionOverrides']);
 export const isConfigSectionError = (field: string): boolean => !WORKSPACE_FIELDS.has(field);
 
 /** The editor's address with the configuration section open. */
@@ -313,7 +313,9 @@ function ModelsWorkspace({ detailSection, discovered, editableModels, modelSelec
   const { append, fields, remove, replace } = useFieldArray({ control, name: 'manualModels' });
   const manual = useWatch({ control, name: 'manualModels' });
   const config = useWatch({ control, name: 'config' });
+  const modelFilterMode = useWatch({ control, name: 'modelFilterMode' });
   const disabled = useWatch({ control, name: 'disabledPublicModelIds' });
+  const enabled = useWatch({ control, name: 'enabledPublicModelIds' });
   const upstreamOptions = useWatch({ control, name: 'optionOverrides' });
   const deleteDialog = useDialogInvocation<ModelRow>();
   const [pendingManualUpstreamModelId, setPendingManualUpstreamModelId] = useState<string | null>(null);
@@ -349,7 +351,15 @@ function ModelsWorkspace({ detailSection, discovered, editableModels, modelSelec
   const activeDetailRow = selectedRow ?? pendingManualRow;
   const filtered = rows.filter(row => `${row.config.display_name ?? ''} ${publicModelId(row.config)} ${row.config.upstreamModelId}`.toLowerCase().includes(search.toLowerCase()));
 
-  const setEnabled = (id: string, enabled: boolean) => setValue('disabledPublicModelIds', enabled ? disabled.filter(item => item !== id) : [...new Set([...disabled, id])], { shouldDirty: true });
+  const isModelEnabled = (id: string) => modelFilterMode === 'whitelist' ? enabled.includes(id) : !disabled.includes(id);
+
+  const setModelEnabled = (id: string, isEnabled: boolean) => {
+    if (modelFilterMode === 'whitelist') {
+      setValue('enabledPublicModelIds', isEnabled ? [...new Set([...enabled, id])] : enabled.filter(item => item !== id), { shouldDirty: true });
+    } else {
+      setValue('disabledPublicModelIds', isEnabled ? disabled.filter(item => item !== id) : [...new Set([...disabled, id])], { shouldDirty: true });
+    }
+  };
   const addModel = () => {
     const manualIndex = manual.length;
     append({
@@ -399,7 +409,7 @@ function ModelsWorkspace({ detailSection, discovered, editableModels, modelSelec
 
   const sourceLabel = (row: ModelRow) => t(`models.editor.${row.source}`);
   const openRow = (row: ModelRow) => onOpenModel({ locator: row.config.upstreamModelId, manualIndex: row.manualIndex, rowKey: row.key });
-  const enabledSwitch = (row: ModelRow, id: string) => <Switch aria-label={t('models.editor.enabledFor', { name: row.config.display_name ?? id })} checked={!disabled.includes(id)} readOnly={!editableModels} onChange={(_, data) => setEnabled(id, data.checked)} />;
+  const enabledSwitch = (row: ModelRow, id: string) => <Switch aria-label={t('models.editor.enabledFor', { name: row.config.display_name ?? id })} checked={isModelEnabled(id)} readOnly={!editableModels} onChange={(_, data) => setModelEnabled(id, data.checked)} />;
   const deleteButton = (row: ModelRow, id: string) => editableModels && !readOnly && row.manualIndex !== null && <TooltipIconButton danger icon={<DeleteRegular />} label={t('models.editor.deleteNamed', { name: row.config.display_name ?? id })} onClick={() => deleteDialog.open(row)} />;
 
   const deleteTarget = deleteDialog.invocation?.value;
@@ -496,6 +506,7 @@ function ModelsWorkspace({ detailSection, discovered, editableModels, modelSelec
         </ScrollArea>}
       </div>
     </OutcomeMessageBar>}
+    {modelFilterMode === 'whitelist' && <OutcomeMessageBar intent="info">{t('models.editor.whitelistNotice')}</OutcomeMessageBar>}
     <Input value={search} onChange={(_, data) => setSearch(data.value)} placeholder={t('models.editor.search')} />
     <ResourceListPanel rowHeight="56px">
       {listLayout ? filtered.length === 0

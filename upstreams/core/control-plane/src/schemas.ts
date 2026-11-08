@@ -4,6 +4,8 @@ import { parseNonNegativeDecimalString } from '@floway-dev/pricing';
 import { RERANK_PROTOCOLS } from '@floway-dev/protocols/rerank';
 import {
   normalizeDisabledPublicModelIds,
+  normalizeEnabledPublicModelIds,
+  normalizeModelFilterMode,
   parseOptionOverridesWire,
   UPSTREAM_HUE_DEGREES,
   type UpstreamOptionOverrides,
@@ -35,6 +37,9 @@ export const optionOverridesSchema = z.unknown().refine(value => value !== undef
 // There is no id allowlist to enforce — any string is a legal public model id —
 // so this only trims and de-dupes rather than rejecting unknown ids.
 export const disabledPublicModelIdsSchema = z.array(z.string()).transform(normalizeDisabledPublicModelIds);
+
+export const modelFilterModeSchema = z.enum(['blacklist', 'whitelist']).transform(normalizeModelFilterMode);
+export const enabledPublicModelIdsSchema = z.array(z.string()).transform(normalizeEnabledPublicModelIds);
 
 // The structured endpoint capability map, shared by per-model config and the
 // custom upstream-level fallback. A present key declares the endpoint is served.
@@ -200,7 +205,9 @@ export const upstreamBaseFields = {
   usage_refresh_interval_minutes: z.number().int().nonnegative().exactOptional(),
   sort_order: z.never({ error: 'New upstreams always append after the current order.' }).exactOptional(),
   option_overrides: optionOverridesSchema.exactOptional(),
+  model_filter_mode: modelFilterModeSchema.exactOptional(),
   disabled_public_model_ids: disabledPublicModelIdsSchema.exactOptional(),
+  enabled_public_model_ids: enabledPublicModelIdsSchema.exactOptional(),
   proxy_fallback_list: proxyFallbackListSchema.exactOptional(),
   model_prefix: modelPrefixSchema.exactOptional(),
   hue: upstreamHueSchema,

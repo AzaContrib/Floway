@@ -8,7 +8,7 @@ import { upstreamWebRegistry } from '../../upstreams';
 import { HuePicker } from '../upstreams/hue-picker';
 import { isOAuthUpstream, modelPrefixIsValid, modelsEditable, publicModelId, type EditorAuxData, type RuntimeInfo, type UpstreamEditLevel, type UpstreamEditorValues } from './data';
 import { ApiPathsSection, UpstreamKindConfigSection } from './upstream-kind-config';
-import { MODEL_PREFIX_MAX_LENGTH, type UpstreamModelConfig } from '@floway-dev/upstream-shared';
+import { MODEL_PREFIX_MAX_LENGTH, type ModelFilterMode, type UpstreamModelConfig } from '@floway-dev/upstream-shared';
 import { EditorSection } from '@floway-dev/upstream-web';
 import {
   Dropdown,
@@ -25,7 +25,7 @@ import {
 import { ScrollArea } from '@floway-dev/web-ui/scroll-area';
 import { fluentComponents } from '@floway-dev/web-winui';
 
-const { Button, Checkbox, Field, MessageBar, MessageBarBody, Option, Text } = fluentComponents;
+const { Button, Checkbox, Field, MessageBar, MessageBarBody, Option, Radio, RadioGroup, Text } = fluentComponents;
 
 const COMMON_COLO_LOCATIONS = [
   'HKG', 'NRT', 'KIX', 'TPE', 'ICN', 'SIN', 'BKK', 'KUL',
@@ -52,11 +52,12 @@ export function UpstreamConfigSidebar({
   runtime: RuntimeInfo;
 }) {
   const { t } = useTranslation();
-  const { control, formState: { errors } } = useFormContext<UpstreamEditorValues>();
+  const { control, setValue, formState: { errors } } = useFormContext<UpstreamEditorValues>();
   // Only a Full editor may change connection, metadata, proxies and options.
   // Models-level and audit-only editors both read them; the difference between
   // the two lives in the model workspace, not in this sidebar.
   const immutable = editLevel !== 'full';
+  const modelFilterMode = useWatch({ control, name: 'modelFilterMode' });
   const [config, state] = useWatch({ control, name: ['config', 'state'] });
   const registration = upstreamWebRegistry.get(record.kind);
   const usageRefreshRequirement = registration.usageRefreshRequirement?.(config, state);
@@ -148,9 +149,26 @@ export function UpstreamConfigSidebar({
         >
           <ModelPrefixEditor readOnly={immutable} />
         </EditorSection>
-        <EditorSection title={t('upstreams.editor.sections.disabledModels')} description={t('upstreams.editor.disabledModelsHint')}>
-          <DisabledModelsCombobox catalogAvailable={catalogAvailable} discovered={discovered} readOnly={!modelsEditable(editLevel)} />
+        <EditorSection title={t('upstreams.editor.sections.modelFilterMode')} description={t('upstreams.editor.modelFilterModeHint')}>
+          <RadioGroup
+            disabled={immutable}
+            layout="horizontal"
+            value={modelFilterMode}
+            onChange={(_, data) => setValue('modelFilterMode', data.value as ModelFilterMode, { shouldDirty: true })}
+          >
+            <Radio value="blacklist" label={t('upstreams.editor.modelFilterMode.blacklist')} />
+            <Radio value="whitelist" label={t('upstreams.editor.modelFilterMode.whitelist')} />
+          </RadioGroup>
         </EditorSection>
+        {modelFilterMode === 'whitelist' ? (
+          <EditorSection title={t('upstreams.editor.sections.enabledModels')} description={t('upstreams.editor.enabledModelsHint')}>
+            <EnabledModelsCombobox catalogAvailable={catalogAvailable} discovered={discovered} readOnly={!modelsEditable(editLevel)} />
+          </EditorSection>
+        ) : (
+          <EditorSection title={t('upstreams.editor.sections.disabledModels')} description={t('upstreams.editor.disabledModelsHint')}>
+            <DisabledModelsCombobox catalogAvailable={catalogAvailable} discovered={discovered} readOnly={!modelsEditable(editLevel)} />
+          </EditorSection>
+        )}
       </aside>
     </div>
   </ScrollArea>;
@@ -163,22 +181,25 @@ function UpstreamHueEditor({ kind, readOnly }: { kind: UpstreamRecord['kind']; r
   )} />;
 }
 
-// The sorted union of every model id this upstream can disable, which
+// The sorted union of every model id this upstream can filter, which
 // `__tests__/components/upstream-editor/disabled-models_test.ts` drives
 // directly -- the export is that seam, not a second consumer.
-export const buildDisabledModelOptions = (
+export const buildModelFilterOptions = (
   discovered: readonly UpstreamModelConfig[],
   manual: readonly UpstreamModelConfig[],
-  disabled: readonly string[],
+  selected: readonly string[],
   catalogAvailable: boolean,
 ) => {
   const availableIds = new Set([...discovered, ...manual].map(publicModelId).filter(Boolean));
   const names = new Map([...discovered, ...manual].map(model => [publicModelId(model), model.display_name]));
-  const missingIds = catalogAvailable ? new Set(disabled.filter(id => !availableIds.has(id))) : new Set<string>();
-  return [...new Set([...availableIds, ...disabled])]
+  const missingIds = catalogAvailable ? new Set(selected.filter(id => !availableIds.has(id))) : new Set<string>();
+  return [...new Set([...availableIds, ...selected])]
     .toSorted((left, right) => left.localeCompare(right))
     .map(id => ({ id, label: names.get(id) ?? id, missing: missingIds.has(id) }));
 };
+
+export const buildDisabledModelOptions = buildModelFilterOptions;
+export const buildEnabledModelOptions = buildModelFilterOptions;
 
 function DisabledModelsCombobox({ catalogAvailable, discovered, readOnly }: { catalogAvailable: boolean; discovered: UpstreamModelConfig[]; readOnly: boolean }) {
   const { t } = useTranslation();
@@ -210,6 +231,37 @@ function DisabledModelsCombobox({ catalogAvailable, discovered, readOnly }: { ca
     />
     {missing.length > 0 && <MessageBar intent="warning" layout="multiline">
       <MessageBarBody>{t('upstreams.editor.disabledModelsMissing', { models: missing.join(', ') })}</MessageBarBody>
+    </MessageBar>}
+  </div>;
+}
+
+function EnabledModelsCombobox({ catalogAvailable, discovered, readOnly }: { catalogAvailable: boolean; discovered: UpstreamModelConfig[]; readOnly: boolean }) {
+  const { t } = useTranslation();
+  const { control, setValue } = useFormContext<UpstreamEditorValues>();
+  const enabled = useWatch({ control, name: 'enabledPublicModelIds' });
+  const manual = useWatch({ control, name: 'manualModels' });
+  const options = useMemo(
+    () => buildEnabledModelOptions(discovered, manual, enabled, catalogAvailable),
+    [catalogAvailable, enabled, discovered, manual],
+  );
+  const missing = options.filter(option => option.missing).map(option => option.id);
+  return <div className="grid gap-3">
+    <MultiselectCombobox
+      ariaLabel={t('upstreams.editor.sections.enabledModels')}
+      onChange={next => setValue('enabledPublicModelIds', next, { shouldDirty: true })}
+      options={valuesAsOptions(options.map(option => option.id))}
+      readOnly={readOnly}
+      placeholder={enabled.length === 0
+        ? t('upstreams.editor.enabledModelsPlaceholder')
+        : t('upstreams.editor.enabledModelsSelected', { count: enabled.length })}
+      renderOption={({ value }) => <span className="flex items-center justify-between gap-3 min-w-0 w-full">
+        <span className="font-mono min-w-0 truncate">{value}</span>
+        {missing.includes(value) && <StatusBadge tone="warning">{t('upstreams.editor.enabledModelsUnavailable')}</StatusBadge>}
+      </span>}
+      value={enabled}
+    />
+    {missing.length > 0 && <MessageBar intent="warning" layout="multiline">
+      <MessageBarBody>{t('upstreams.editor.enabledModelsMissing', { models: missing.join(', ') })}</MessageBarBody>
     </MessageBar>}
   </div>;
 }

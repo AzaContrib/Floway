@@ -19,6 +19,7 @@ import type {
 } from '../types.ts';
 import {
   decodeDisabledPublicModelIds,
+  decodeEnabledPublicModelIds,
   decodeProxyFallbackList,
   decodeUpstreamConfig,
   decodeUpstreamManualModel,
@@ -34,9 +35,12 @@ import type { SqlBindValue, SqlDatabase, SqlPreparedStatement } from '@floway-de
 import {
   type AddressableForm,
   MODEL_PREFIX_MAX_LENGTH,
+  type ModelFilterMode,
   type ModelKind,
   type ModelPrefixConfig,
   normalizeDisabledPublicModelIds,
+  normalizeEnabledPublicModelIds,
+  normalizeModelFilterMode,
   normalizeModelPrefix,
   normalizeOptionOverrides,
   normalizeProxyFallbackList,
@@ -157,7 +161,9 @@ interface UpstreamRow extends UpstreamMetaRow {
   config_json: string;
   state_json: string | null;
   option_overrides: string;
+  model_filter_mode: string;
   disabled_public_model_ids: string;
+  enabled_public_model_ids: string;
   proxy_fallback_list_json: string;
   model_prefix: string | null;
   model_prefix_addressable: string | null;
@@ -183,7 +189,9 @@ const UPSTREAM_COLUMNS = [
   'config_json',
   'state_json',
   'option_overrides',
+  'model_filter_mode',
   'disabled_public_model_ids',
+  'enabled_public_model_ids',
   'proxy_fallback_list_json',
   'model_prefix',
   'model_prefix_addressable',
@@ -230,12 +238,22 @@ const toUpstreamRecord = (row: UpstreamRow): StoredUpstreamRecord => {
     config,
     state,
     optionOverrides: normalizeOptionOverrides(decodeUpstreamOptionOverrides(row.option_overrides, row.id)),
+    modelFilterMode: parseModelFilterMode(row.id, row.model_filter_mode),
     disabledPublicModelIds: normalizeDisabledPublicModelIds(decodeDisabledPublicModelIds(row.disabled_public_model_ids, row.id)),
+    enabledPublicModelIds: normalizeEnabledPublicModelIds(decodeEnabledPublicModelIds(row.enabled_public_model_ids, row.id)),
     proxyFallbackList: normalizeProxyFallbackList(decodeProxyFallbackList(row.proxy_fallback_list_json, row.id)),
     modelPrefix: parseModelPrefixColumns(row.id, row.model_prefix, row.model_prefix_addressable, row.model_prefix_listed),
     hue: parseUpstreamHue(row.id, row.hue),
     modelsCache: parseModelsCacheState(row),
   };
+};
+
+const parseModelFilterMode = (id: string, mode: string | null | undefined): ModelFilterMode => {
+  try {
+    return normalizeModelFilterMode(mode);
+  } catch (cause) {
+    throw new Error(`Invalid upstream model_filter_mode for ${id}`, { cause });
+  }
 };
 
 const chunk = <T>(items: readonly T[], size: number): T[][] => {
@@ -310,7 +328,11 @@ const buildModelsReplacementStatements = (
            CAST(json_extract(j.value, '$.kind') AS TEXT),
            CAST(json_extract(j.value, '$.source') AS TEXT),
            CASE
-             WHEN EXISTS (
+             WHEN u.model_filter_mode = 'whitelist' AND NOT EXISTS (
+               SELECT 1 FROM json_each(u.enabled_public_model_ids) e
+               WHERE e.value = CAST(json_extract(j.value, '$.modelId') AS TEXT)
+             ) THEN 1
+             WHEN u.model_filter_mode != 'whitelist' AND EXISTS (
                SELECT 1 FROM json_each(u.disabled_public_model_ids) d
                WHERE d.value = CAST(json_extract(j.value, '$.modelId') AS TEXT)
              ) THEN 1
@@ -375,27 +397,33 @@ const buildManualModelsReplacementStatements = (
   return stmts;
 };
 
-const buildSyncDisabledStatement = (
+const buildSyncModelFilterStatement = (
   db: SqlDatabase,
   upstreamId: string,
   version: number,
-  disabledPublicModelIdsJson: string,
+  filter: { readonly mode: ModelFilterMode; readonly disabledJson: string; readonly enabledJson: string },
 ): SqlPreparedStatement =>
   db.prepare(
     `UPDATE upstream_models
      SET disabled = CASE
-       WHEN model_id IN (SELECT CAST(value AS TEXT) FROM json_each(?)) THEN 1
+       WHEN ? = 'whitelist' AND model_id NOT IN (SELECT CAST(value AS TEXT) FROM json_each(?)) THEN 1
+       WHEN ? != 'whitelist' AND model_id IN (SELECT CAST(value AS TEXT) FROM json_each(?)) THEN 1
        ELSE 0
      END
      WHERE upstream_id = ?
        AND EXISTS (SELECT 1 FROM upstreams WHERE id = ? AND version = ?)
        AND disabled != (
          CASE
-           WHEN model_id IN (SELECT CAST(value AS TEXT) FROM json_each(?)) THEN 1
+           WHEN ? = 'whitelist' AND model_id NOT IN (SELECT CAST(value AS TEXT) FROM json_each(?)) THEN 1
+           WHEN ? != 'whitelist' AND model_id IN (SELECT CAST(value AS TEXT) FROM json_each(?)) THEN 1
            ELSE 0
          END
        )`,
-  ).bind(disabledPublicModelIdsJson, upstreamId, upstreamId, version, disabledPublicModelIdsJson);
+  ).bind(
+    filter.mode, filter.enabledJson, filter.mode, filter.disabledJson,
+    upstreamId, upstreamId, version,
+    filter.mode, filter.enabledJson, filter.mode, filter.disabledJson,
+  );
 
 const cacheSetClause = (action: UpstreamModelsCacheAction): { sql: string; binds: SqlBindValue[] } => {
   switch (action.kind) {
@@ -425,7 +453,7 @@ const appendChildWriteStatements = (
   version: number,
   manualModels: readonly UpstreamModelConfig[] | undefined,
   modelsWrite: UpstreamModelsWritePayload | undefined,
-  syncDisabledJson?: string,
+  syncModelFilter?: { readonly mode: ModelFilterMode; readonly disabledJson: string; readonly enabledJson: string },
 ): SqlPreparedStatement[] => {
   const stmts: SqlPreparedStatement[] = [];
   if (manualModels !== undefined) {
@@ -433,8 +461,8 @@ const appendChildWriteStatements = (
   }
   if (modelsWrite?.models !== undefined) {
     stmts.push(...buildModelsReplacementStatements(db, upstreamId, version, modelsWrite.models));
-  } else if (syncDisabledJson !== undefined) {
-    stmts.push(buildSyncDisabledStatement(db, upstreamId, version, syncDisabledJson));
+  } else if (syncModelFilter !== undefined) {
+    stmts.push(buildSyncModelFilterStatement(db, upstreamId, version, syncModelFilter));
   }
   return stmts;
 };
@@ -589,7 +617,9 @@ export class SqlUpstreamRepo implements UpstreamRepo {
       serializeStoredConfig(upstream.config),
       serializeStoredState(upstream.state),
       JSON.stringify(normalizeOptionOverrides(upstream.optionOverrides)),
+      normalizeModelFilterMode(upstream.modelFilterMode),
       JSON.stringify(normalizeDisabledPublicModelIds(upstream.disabledPublicModelIds)),
+      JSON.stringify(normalizeEnabledPublicModelIds(upstream.enabledPublicModelIds)),
       JSON.stringify(normalizeProxyFallbackList(upstream.proxyFallbackList)),
       prefix.prefix,
       prefix.addressable,
@@ -604,7 +634,7 @@ export class SqlUpstreamRepo implements UpstreamRepo {
         `INSERT INTO upstreams (
            id, kind, name, enabled, usage_refresh_interval_minutes, sort_order,
            created_at, updated_at, version,
-           config_json, state_json, option_overrides, disabled_public_model_ids, proxy_fallback_list_json,
+           config_json, state_json, option_overrides, model_filter_mode, disabled_public_model_ids, enabled_public_model_ids, proxy_fallback_list_json,
            model_prefix, model_prefix_addressable, model_prefix_listed,
            models_cache_revision, models_cache_fetched_at,
            models_cache_error_message, models_cache_error_at, models_cache_failure_count,
@@ -612,7 +642,7 @@ export class SqlUpstreamRepo implements UpstreamRepo {
          ) VALUES (
            ?, ?, ?, ?, ?, ${sortOrderSql},
            ?, ?, ?,
-           ?, ?, ?, ?, ?,
+           ?, ?, ?, ?, ?, ?, ?,
            ?, ?, ?,
            ?, ?,
            NULL, NULL, 0,
@@ -650,9 +680,21 @@ export class SqlUpstreamRepo implements UpstreamRepo {
     const nextVersion = nextRowVersion(previous.version);
     const prefix = encodeModelPrefixColumns(upstream.modelPrefix);
     const cachePatch = cacheSetClause(modelsWrite?.cacheAction ?? { kind: 'preserve' });
-    const prevDisabledJson = JSON.stringify(normalizeDisabledPublicModelIds(previous.disabledPublicModelIds));
-    const nextDisabledJson = JSON.stringify(normalizeDisabledPublicModelIds(upstream.disabledPublicModelIds));
-    const syncDisabledJson = prevDisabledJson !== nextDisabledJson ? nextDisabledJson : undefined;
+    const prevModelFilter = {
+      mode: normalizeModelFilterMode(previous.modelFilterMode),
+      disabledJson: JSON.stringify(normalizeDisabledPublicModelIds(previous.disabledPublicModelIds)),
+      enabledJson: JSON.stringify(normalizeEnabledPublicModelIds(previous.enabledPublicModelIds)),
+    };
+    const nextModelFilter = {
+      mode: normalizeModelFilterMode(upstream.modelFilterMode),
+      disabledJson: JSON.stringify(normalizeDisabledPublicModelIds(upstream.disabledPublicModelIds)),
+      enabledJson: JSON.stringify(normalizeEnabledPublicModelIds(upstream.enabledPublicModelIds)),
+    };
+    const syncModelFilter = prevModelFilter.mode !== nextModelFilter.mode
+      || prevModelFilter.disabledJson !== nextModelFilter.disabledJson
+      || prevModelFilter.enabledJson !== nextModelFilter.enabledJson
+      ? nextModelFilter
+      : undefined;
 
     const updateStmt = this.db
       .prepare(
@@ -667,7 +709,9 @@ export class SqlUpstreamRepo implements UpstreamRepo {
            config_json = ?,
            state_json = CASE WHEN ? THEN ? ELSE state_json END,
            option_overrides = ?,
+           model_filter_mode = ?,
            disabled_public_model_ids = ?,
+           enabled_public_model_ids = ?,
            proxy_fallback_list_json = ?,
            model_prefix = ?,
            model_prefix_addressable = ?,
@@ -688,7 +732,9 @@ export class SqlUpstreamRepo implements UpstreamRepo {
         sqliteBoolean(replaceState),
         serializeStoredState(upstream.state),
         JSON.stringify(normalizeOptionOverrides(upstream.optionOverrides)),
-        nextDisabledJson,
+        nextModelFilter.mode,
+        nextModelFilter.disabledJson,
+        nextModelFilter.enabledJson,
         JSON.stringify(normalizeProxyFallbackList(upstream.proxyFallbackList)),
         prefix.prefix,
         prefix.addressable,
@@ -701,7 +747,7 @@ export class SqlUpstreamRepo implements UpstreamRepo {
 
     const stmts = [
       updateStmt,
-      ...appendChildWriteStatements(this.db, upstream.id, nextVersion, manualModels, modelsWrite, syncDisabledJson),
+      ...appendChildWriteStatements(this.db, upstream.id, nextVersion, manualModels, modelsWrite, syncModelFilter),
     ];
     const results = await runStatements(this.db, stmts);
     if (requireChanges(results[0], `upstreams.replace(${upstream.id})`) === 0) return null;

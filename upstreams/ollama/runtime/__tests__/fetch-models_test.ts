@@ -16,6 +16,8 @@ const config: OllamaUpstreamConfig = assertOllamaUpstreamRecord({
   config: { baseUrl: 'https://ollama.com', apiKey: 'ollama_test' },
   state: null,
   optionOverrides: {},
+  modelFilterMode: 'blacklist',
+  enabledPublicModelIds: [],
   disabledPublicModelIds: [],
   proxyFallbackList: [],
   modelPrefix: null,

@@ -138,7 +138,10 @@ import {
 } from '@floway-dev/pricing';
 import {
   type ModelKind,
+  isModelAllowed,
   normalizeDisabledPublicModelIds,
+  normalizeEnabledPublicModelIds,
+  normalizeModelFilterMode,
   normalizeOptionOverrides,
   normalizeProxyFallbackList,
   normalizeUpstreamMetricIdentity,
@@ -1543,7 +1546,11 @@ class MemoryUpstreamModelsRepo implements UpstreamModelsRepo {
     const matches: ResolvedUpstreamModelMatch[] = [];
 
     for (const upstream of orderedUpstreams) {
-      const disabled = new Set(upstream.disabledPublicModelIds);
+      const filter = {
+        modelFilterMode: upstream.modelFilterMode,
+        disabledPublicModelIds: new Set(upstream.disabledPublicModelIds),
+        enabledPublicModelIds: new Set(upstream.enabledPublicModelIds),
+      };
       const entries = this.shared.models.get(upstream.id) ?? [];
       const clonedUpstream = cloneUpstreamRecord(upstream);
       const allowsUnprefixed = upstream.modelPrefix === null || upstream.modelPrefix.addressable.includes('unprefixed');
@@ -1551,7 +1558,7 @@ class MemoryUpstreamModelsRepo implements UpstreamModelsRepo {
 
       if (allowsUnprefixed) {
         for (const entry of entries) {
-          if (disabled.has(entry.model.id) || !modelIdSet.has(entry.model.id)) continue;
+          if (!isModelAllowed(filter, entry.model.id) || !modelIdSet.has(entry.model.id)) continue;
           matches.push({
             matchedInputId: entry.model.id,
             matchedForm: 'unprefixed',
@@ -1565,7 +1572,7 @@ class MemoryUpstreamModelsRepo implements UpstreamModelsRepo {
         for (const inputId of modelIds) {
           if (!inputId.startsWith(prefix)) continue;
           const rest = inputId.slice(prefix.length);
-          if (rest.length === 0 || disabled.has(rest)) continue;
+          if (rest.length === 0 || !isModelAllowed(filter, rest)) continue;
           for (const entry of entries) {
             if (entry.model.id !== rest) continue;
             matches.push({
@@ -1608,9 +1615,13 @@ class MemoryUpstreamModelsRepo implements UpstreamModelsRepo {
     }));
     const modelsByUpstream = new Map<string, UpstreamModel[]>();
     for (const u of orderedUpstreams) {
-      const disabled = new Set(u.disabledPublicModelIds);
+      const filter = {
+        modelFilterMode: u.modelFilterMode,
+        disabledPublicModelIds: new Set(u.disabledPublicModelIds),
+        enabledPublicModelIds: new Set(u.enabledPublicModelIds),
+      };
       const active = (this.shared.models.get(u.id) ?? [])
-        .filter(entry => !disabled.has(entry.model.id))
+        .filter(entry => isModelAllowed(filter, entry.model.id))
         .map(entry => structuredClone(entry.model));
       if (active.length > 0) modelsByUpstream.set(u.id, active);
     }
@@ -1627,10 +1638,14 @@ class MemoryUpstreamModelsRepo implements UpstreamModelsRepo {
     const out: { readonly upstreamId: string; readonly modelId: string; readonly addressableId: string }[] = [];
     for (const u of this.shared.upstreams.values()) {
       if (!u.enabled || !wanted.has(u.id)) continue;
-      const disabled = new Set(u.disabledPublicModelIds);
+      const filter = {
+        modelFilterMode: u.modelFilterMode,
+        disabledPublicModelIds: new Set(u.disabledPublicModelIds),
+        enabledPublicModelIds: new Set(u.enabledPublicModelIds),
+      };
       const seenModelIds = new Set<string>();
       for (const entry of this.shared.models.get(u.id) ?? []) {
-        if (disabled.has(entry.model.id) || seenModelIds.has(entry.model.id)) continue;
+        if (!isModelAllowed(filter, entry.model.id) || seenModelIds.has(entry.model.id)) continue;
         seenModelIds.add(entry.model.id);
         if (u.modelPrefix === null) {
           out.push({ upstreamId: u.id, modelId: entry.model.id, addressableId: entry.model.id });
@@ -1652,11 +1667,15 @@ class MemoryUpstreamModelsRepo implements UpstreamModelsRepo {
     const counts = new Map<string, number | null>();
     for (const u of this.shared.upstreams.values()) {
       if (wanted !== null && !wanted.has(u.id)) continue;
-      const disabled = new Set(u.disabledPublicModelIds);
+      const filter = {
+        modelFilterMode: u.modelFilterMode,
+        disabledPublicModelIds: new Set(u.disabledPublicModelIds),
+        enabledPublicModelIds: new Set(u.enabledPublicModelIds),
+      };
       const distinctActive = new Set(
         (this.shared.models.get(u.id) ?? [])
           .map(entry => entry.model.id)
-          .filter(id => !disabled.has(id)),
+          .filter(id => isModelAllowed(filter, id)),
       ).size;
       counts.set(u.id, u.modelsCache.fetchedAt === null && distinctActive === 0 ? null : distinctActive);
     }
@@ -1700,7 +1719,9 @@ const cloneUpstreamRecord = (upstream: StoredUpstreamRecord): StoredUpstreamReco
   state: upstream.state === null || upstream.state === undefined ? null : structuredClone(upstream.state),
   modelsCache: structuredClone(upstream.modelsCache),
   optionOverrides: normalizeOptionOverrides(upstream.optionOverrides),
+  modelFilterMode: normalizeModelFilterMode(upstream.modelFilterMode),
   disabledPublicModelIds: normalizeDisabledPublicModelIds(upstream.disabledPublicModelIds),
+  enabledPublicModelIds: normalizeEnabledPublicModelIds(upstream.enabledPublicModelIds),
   proxyFallbackList: normalizeProxyFallbackList(upstream.proxyFallbackList),
   modelPrefix: structuredClone(upstream.modelPrefix),
   hue: upstream.hue,

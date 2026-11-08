@@ -21,6 +21,8 @@ const createRepoAndConfig = (): { config: { id: string; version: number; githubH
     updatedAt: '2026-03-15T00:00:00.000Z',
     state: null,
     optionOverrides: {},
+    modelFilterMode: 'blacklist',
+    enabledPublicModelIds: [],
     disabledPublicModelIds: [],
     proxyFallbackList: [],
     modelPrefix: null,

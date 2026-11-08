@@ -36,6 +36,8 @@ const makeRecord = (state: ClaudeCodeUpstreamState): UpstreamRecord => ({
   config: baseConfig,
   state,
   optionOverrides: {},
+  modelFilterMode: 'blacklist',
+  enabledPublicModelIds: [],
   disabledPublicModelIds: [],
   proxyFallbackList: [],
   modelPrefix: null,

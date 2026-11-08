@@ -32,6 +32,8 @@ const upstream = (id: string, proxyFallbackList: ProxyFallbackEntry[]) => ({
   createdAt: '2026-06-01T00:00:00Z',
   updatedAt: '2026-06-01T00:00:00Z',
   optionOverrides: {},
+  modelFilterMode: 'blacklist' as const,
+  enabledPublicModelIds: [],
   disabledPublicModelIds: [],
   proxyFallbackList,
   modelPrefix: null,

@@ -33,6 +33,8 @@ export {
 export {
   chatSchema,
   disabledPublicModelIdsSchema,
+  enabledPublicModelIdsSchema,
+  modelFilterModeSchema,
   limitsSchema,
   modelEndpointsSchema,
   modelPrefixSchema,

@@ -26,5 +26,8 @@ export const decodeUpstreamOptionOverrides = (raw: string, id: string): Upstream
 export const decodeDisabledPublicModelIds = (raw: string, id: string): string[] =>
   parseStoredJson<string[]>(raw, `Malformed upstream disabled_public_model_ids JSON for ${id}`);
 
+export const decodeEnabledPublicModelIds = (raw: string, id: string): string[] =>
+  parseStoredJson<string[]>(raw, `Malformed upstream enabled_public_model_ids JSON for ${id}`);
+
 export const decodeProxyFallbackList = (raw: string, id: string): ProxyFallbackEntry[] =>
   parseStoredJson<ProxyFallbackEntry[]>(raw, `Malformed upstream proxy_fallback_list_json for ${id}`);

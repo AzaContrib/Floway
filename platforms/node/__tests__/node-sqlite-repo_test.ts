@@ -97,6 +97,8 @@ test('repository JSON codecs round-trip upstream, alias, and OpenAI Responses st
     config: { opaque: { value: true } },
     state: { cursor: ['a', 1] },
     optionOverrides: {},
+    modelFilterMode: 'blacklist' as const,
+    enabledPublicModelIds: [],
     disabledPublicModelIds: [],
     proxyFallbackList: [],
     modelPrefix: null,

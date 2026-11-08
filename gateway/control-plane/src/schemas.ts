@@ -37,6 +37,8 @@ import { ALL_UPSTREAM_KINDS } from '@floway-dev/upstream';
 import {
   chatSchema,
   disabledPublicModelIdsSchema,
+  enabledPublicModelIdsSchema,
+  modelFilterModeSchema,
   limitsSchema,
   modelPrefixSchema,
   optionOverridesSchema,
@@ -230,7 +232,9 @@ export const updateUpstreamBody = z.object({
   usage_refresh_interval_minutes: z.number().int().nonnegative().exactOptional(),
   sort_order: z.never({ error: 'Use the upstream reorder endpoint to change sort_order.' }).exactOptional(),
   option_overrides: optionOverridesSchema.exactOptional(),
+  model_filter_mode: modelFilterModeSchema.exactOptional(),
   disabled_public_model_ids: disabledPublicModelIdsSchema.exactOptional(),
+  enabled_public_model_ids: enabledPublicModelIdsSchema.exactOptional(),
   proxy_fallback_list: proxyFallbackListSchema.exactOptional(),
   model_prefix: modelPrefixSchema.exactOptional(),
   hue: upstreamHueSchema.exactOptional(),

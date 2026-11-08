@@ -27,6 +27,8 @@ const commonFields = {
   updated_at: '',
   option_overrides: {},
   option_defaults: optionDefaults,
+  model_filter_mode: 'blacklist',
+  enabled_public_model_ids: [],
   disabled_public_model_ids: [],
   proxy_fallback_list: [],
   model_prefix: null,

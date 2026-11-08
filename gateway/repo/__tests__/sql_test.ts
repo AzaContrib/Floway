@@ -24,7 +24,9 @@ const baseRecord = (overrides: Partial<UpstreamRecord> = {}): UpstreamRecord => 
   config: { accounts: [{ email: 'a@b.com', chatgptAccountId: 'aid', chatgptUserId: 'uid', planType: 'plus' }] },
   state: { accounts: [goodAccount] },
   optionOverrides: {},
+  modelFilterMode: 'blacklist',
   disabledPublicModelIds: [],
+  enabledPublicModelIds: [],
   proxyFallbackList: [],
   modelPrefix: null,
   hue: 210,
@@ -37,6 +39,26 @@ const ownValue = (value: unknown, key: string): unknown => {
   }
   return Reflect.get(value, key);
 };
+
+test('SQL upstream repo materializes whitelist filtering into stored models and syncs mode changes', async () => {
+  const repo = new SqlRepo(await createSqliteTestDb());
+  await saveUpstreamForTest(repo.upstreams, baseRecord({ modelFilterMode: 'whitelist', enabledPublicModelIds: ['allowed-model'] }));
+  const inserted = (await repo.upstreams.getById('up_test'))!;
+  assertEquals(inserted.modelFilterMode, 'whitelist');
+  assertEquals(inserted.enabledPublicModelIds, ['allowed-model']);
+
+  await seedModelsCache(repo.upstreams, 'up_test', {
+    version: inserted.version,
+    revision: 1,
+    fetchedAt: 1_700_000_000_000,
+    models: [stubUpstreamModel({ id: 'allowed-model' }), stubUpstreamModel({ id: 'other-model' })],
+  });
+  assertEquals(await repo.upstreamModels.countActiveByUpstream(['up_test']), new Map([['up_test', 1]]));
+
+  const stored = (await repo.upstreams.getById('up_test'))!;
+  await saveUpstreamForTest(repo.upstreams, { ...stored, modelFilterMode: 'blacklist', disabledPublicModelIds: [], enabledPublicModelIds: [] });
+  assertEquals(await repo.upstreamModels.countActiveByUpstream(['up_test']), new Map([['up_test', 2]]));
+});
 
 test('SQL upstream repo preserves opaque provider data while restoring typed model options', async () => {
   const fullRepo = new SqlRepo(await createSqliteTestDb());

@@ -1,5 +1,6 @@
 import type {
   ModelEndpoints,
+  ModelFilterMode,
   ModelPrefixConfig,
   ProxyFallbackEntry,
   QuotaDisplay,
@@ -26,7 +27,9 @@ export interface UpstreamWebRecordBase {
   updated_at: string;
   option_overrides: UpstreamOptionOverrides;
   option_defaults: UpstreamOptionDefaults;
+  model_filter_mode: ModelFilterMode;
   disabled_public_model_ids: string[];
+  enabled_public_model_ids: string[];
   proxy_fallback_list: ProxyFallbackEntry[];
   model_prefix: ModelPrefixConfig | null;
   hue: number;
@@ -45,7 +48,9 @@ export interface UpstreamEditorValues<TConfig = unknown, TState = unknown> {
   hue: number;
   proxyFallbackList: ProxyFallbackEntry[];
   modelPrefix: ModelPrefixConfig | null;
+  modelFilterMode: ModelFilterMode;
   disabledPublicModelIds: string[];
+  enabledPublicModelIds: string[];
   optionOverrides: UpstreamOptionOverrides;
   config: TConfig;
   state: TState;

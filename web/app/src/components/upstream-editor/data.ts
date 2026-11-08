@@ -165,7 +165,9 @@ export const valuesFromRecord = (record: UpstreamRecord): UpstreamEditorValues =
     hue: record.hue,
     proxyFallbackList: structuredClone(record.proxy_fallback_list).map(entry => withRegisteredKey('colos', entry)),
     modelPrefix: structuredClone(record.model_prefix),
+    modelFilterMode: record.model_filter_mode ?? 'blacklist',
     disabledPublicModelIds: [...record.disabled_public_model_ids],
+    enabledPublicModelIds: [...(record.enabled_public_model_ids ?? [])],
     optionOverrides: record.option_overrides,
     config,
     state: structuredClone(record.state),
@@ -191,7 +193,9 @@ export const previewRecord = (record: UpstreamRecord, values: CoreUpstreamEditor
   state: values.state,
   proxy_fallback_list: values.proxyFallbackList,
   model_prefix: values.modelPrefix,
+  model_filter_mode: values.modelFilterMode,
   disabled_public_model_ids: values.disabledPublicModelIds,
+  enabled_public_model_ids: values.enabledPublicModelIds,
   option_overrides: values.optionOverrides,
 });
 
@@ -205,7 +209,9 @@ export const createBody = (record: UpstreamRecord, values: UpstreamEditorValues)
     usage_refresh_interval_minutes: values.usageRefreshIntervalMinutes,
     hue: values.hue,
     option_overrides: values.optionOverrides,
+    model_filter_mode: values.modelFilterMode,
     disabled_public_model_ids: values.disabledPublicModelIds,
+    enabled_public_model_ids: values.enabledPublicModelIds,
     proxy_fallback_list: values.proxyFallbackList,
     model_prefix: values.modelPrefix,
     config: configFromValues(record, values),
@@ -219,7 +225,9 @@ export const createBody = (record: UpstreamRecord, values: UpstreamEditorValues)
 export const updateBody = (record: UpstreamRecord, values: UpstreamEditorValues, editLevel: 'models' | 'full'): UpdateUpstreamBody => {
   if (editLevel === 'models') {
     return {
+      model_filter_mode: values.modelFilterMode,
       disabled_public_model_ids: values.disabledPublicModelIds,
+      enabled_public_model_ids: values.enabledPublicModelIds,
       ...(manualModelsSupported(record) ? { manual_models: structuredClone(values.manualModels) } : {}),
     } as unknown as UpdateUpstreamBody;
   }
@@ -229,7 +237,9 @@ export const updateBody = (record: UpstreamRecord, values: UpstreamEditorValues,
     usage_refresh_interval_minutes: values.usageRefreshIntervalMinutes,
     hue: values.hue,
     option_overrides: values.optionOverrides,
+    model_filter_mode: values.modelFilterMode,
     disabled_public_model_ids: values.disabledPublicModelIds,
+    enabled_public_model_ids: values.enabledPublicModelIds,
     proxy_fallback_list: values.proxyFallbackList,
     model_prefix: values.modelPrefix,
     ...(!isOAuthUpstream(record) ? { config: configFromValues(record, values) } : {}),

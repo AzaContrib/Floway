@@ -1,3 +1,4 @@
+import type { ModelFilterMode } from './disabled-public-models.ts';
 import type { ModelPrefixConfig } from './model-prefix.ts';
 import type { UpstreamOptionOverrides } from './options.ts';
 import type { ProxyFallbackEntry } from './proxy-fallback-list.ts';
@@ -37,13 +38,22 @@ export interface UpstreamRecord {
   // null when an upstream has no runtime state.
   state: unknown;
   optionOverrides: UpstreamOptionOverrides;
+  // Whether models from this upstream are filtered by blacklist (default-allow,
+  // where entries in disabledPublicModelIds are excluded) or whitelist
+  // (default-block, where only entries in enabledPublicModelIds are included).
+  modelFilterMode: ModelFilterMode;
   // Model ids the operator switched off for this upstream, matched against the
   // upstream-emitted id before any model prefix is applied — so one entry hides
   // both the bare and the prefixed surface. Orthogonal to every per-model
   // metadata field and uniform across upstream kinds: a disabled id is hidden
   // from the catalog and unroutable, but its row metadata stays editable.
   // Entries may reference ids no longer present in the live model list.
+  // Used when modelFilterMode === 'blacklist'.
   disabledPublicModelIds: string[];
+  // Model ids the operator explicitly allowed for this upstream, matched against
+  // the upstream-emitted id before any model prefix is applied.
+  // Used when modelFilterMode === 'whitelist'.
+  enabledPublicModelIds: string[];
   proxyFallbackList: ProxyFallbackEntry[];
   // Per-upstream model name prefix policy. `null` keeps the bare-id behavior
   // — the upstream's models are addressed and listed by bare upstream id only.

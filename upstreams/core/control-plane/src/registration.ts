@@ -15,7 +15,7 @@ import type {
   UpstreamRecord,
   UpstreamRegistration,
 } from '@floway-dev/upstream';
-import type { ModelEndpoints, ModelPrefixConfig } from '@floway-dev/upstream-shared';
+import type { ModelEndpoints, ModelFilterMode, ModelPrefixConfig } from '@floway-dev/upstream-shared';
 
 export interface SaveRefreshContext {
   readonly runtimeLocation: string | null;
@@ -51,7 +51,9 @@ export interface SerializedUpstreamRecordBase {
   updated_at: string;
   option_overrides: UpstreamOptionOverrides;
   option_defaults: UpstreamOptionDefaults;
+  model_filter_mode: ModelFilterMode;
   disabled_public_model_ids: string[];
+  enabled_public_model_ids: string[];
   proxy_fallback_list: ProxyFallbackEntry[];
   model_prefix: ModelPrefixConfig | null;
   hue: number;

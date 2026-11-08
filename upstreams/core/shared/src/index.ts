@@ -57,8 +57,13 @@ export {
   type UpstreamModel,
 } from './model.ts';
 export {
+  isModelAllowed,
   normalizeDisabledPublicModelIds,
+  normalizeEnabledPublicModelIds,
+  normalizeModelFilterMode,
   parseDisabledPublicModelIdsWire,
+  parseEnabledPublicModelIdsWire,
+  type ModelFilterMode,
 } from './disabled-public-models.ts';
 export {
   normalizeUpstreamHue,
