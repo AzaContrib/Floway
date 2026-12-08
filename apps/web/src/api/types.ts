@@ -11,6 +11,8 @@ export type {
   CodexQuotaSnapshot,
   CodexQuotaSnapshotMap,
   CodexRateLimitResetCredit,
+  CmdcodeQuotaSnapshot,
+  CmdcodeUpstreamState,
   CodexRateLimitResetCredits,
   ProviderModelsFailureResponse,
   UpstreamRecord,

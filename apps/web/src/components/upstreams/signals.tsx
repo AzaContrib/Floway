@@ -5,6 +5,7 @@
 // one line high.
 
 import { findCredential, planLabel as claudeCodePlanLabel, quotaWindows, rateLimitedUntil, WINDOW_MINUTES } from './claude-code-account';
+import { planLabel as cmdcodePlanLabel, quotaSignals as cmdcodeQuotaSignals } from './cmdcode-account';
 import { latestCredits, latestQuotaEntry, planLabel as codexPlanLabel, quotaEntries } from './codex-account';
 import { copilotQuota, copilotQuotaName, readBuckets } from './copilot-quota';
 import { planLabel as copilotPlanLabel } from './copilot-seat';
@@ -255,6 +256,7 @@ const upstreamSignals = (record: UpstreamRecord, t: TFunction, locale: string, n
   case 'codex': return codexSignals(record, t, locale, now, quotaDisplay);
   case 'claude-code': return claudeCodeSignals(record, t, locale, now, quotaDisplay);
   case 'ollama': return ollamaSignals(record, t, locale, quotaDisplay);
+  case 'cmdcode': return cmdcodeQuotaSignals(record, t, locale, quotaDisplay);
   }
 };
 
@@ -271,6 +273,7 @@ const upstreamPlan = (record: UpstreamRecord): string | null => {
   case 'ollama': return ollamaPlanLabel(record);
   case 'codex': return codexPlanLabel(record.config.accounts[0]);
   case 'claude-code': return claudeCodePlanLabel(record.config.accounts[0]);
+  case 'cmdcode': return cmdcodePlanLabel(record);
   }
 };
 

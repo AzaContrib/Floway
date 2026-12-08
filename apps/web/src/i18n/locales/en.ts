@@ -68,6 +68,7 @@ const en = {
       codex: 'Codex',
       'claude-code': 'Claude Code',
       ollama: 'Ollama',
+      cmdcode: 'Command Code',
     },
     dashboard: {
       title: 'Dashboard',
@@ -545,6 +546,7 @@ const en = {
           codex: 'ChatGPT Plus, Pro, or Team',
           'claude-code': 'Claude Pro, Max, or Team subscription',
           ollama: 'ollama.com or self-hosted',
+          cmdcode: 'Command Code subscription',
         },
         models: {
           count_one: '{{count, number}} model',
@@ -1127,6 +1129,12 @@ const en = {
             empty: 'No usage observed yet. One arrives with the first request this upstream serves, or refresh to fetch one now.',
             backgroundFailed: 'The last background refresh failed: {{message}}',
           },
+        },
+        cmdcode: {
+          importHint: 'Open the authorization page, approve access, then paste the full callback URL the browser lands on.',
+          refreshQuota: 'Refresh quota',
+          stateMismatch: 'The callback belongs to a different authorization attempt. Restart the flow.',
+          missingApiKey: 'The callback URL does not carry an API key.',
         },
         oauth: {
           refresh: 'Refresh credential',

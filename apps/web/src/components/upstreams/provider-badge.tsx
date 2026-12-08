@@ -4,6 +4,7 @@ import { Link } from 'react-router';
 
 import azureIconUrl from '../../assets/azure-color.svg?no-inline';
 import claudeIconUrl from '../../assets/claude-color.svg?no-inline';
+import cmdcodeIconUrl from '../../assets/cmdcode.svg?no-inline';
 import githubCopilotIconUrl from '../../assets/githubcopilot.svg?no-inline';
 import ollamaIconUrl from '../../assets/ollama.svg?no-inline';
 import openaiIconUrl from '../../assets/openai.svg?no-inline';
@@ -26,6 +27,7 @@ const providerLabels: Record<UpstreamProviderKind, string> = {
   codex: 'Codex',
   'claude-code': 'Claude Code',
   ollama: 'Ollama',
+  cmdcode: 'Command Code',
 };
 
 const useStyles = makeStyles({
@@ -116,6 +118,7 @@ const providerIconUrls: Record<Exclude<UpstreamProviderKind, 'custom'>, string> 
   codex: openaiIconUrl,
   'claude-code': claudeIconUrl,
   ollama: ollamaIconUrl,
+  cmdcode: cmdcodeIconUrl,
 };
 
 // The source SVGs share a 24×24 viewBox but not optical weight; these scales
@@ -126,6 +129,7 @@ const providerIconMaskSizes: Record<Exclude<UpstreamProviderKind, 'custom'>, str
   codex: '80% 80%',
   'claude-code': '80% 80%',
   ollama: '86% 86%',
+  cmdcode: '86% 86%',
 };
 
 export function ProviderIcon({

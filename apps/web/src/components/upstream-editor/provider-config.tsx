@@ -9,6 +9,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Controller, useFormContext, useWatch } from 'react-hook-form';
 
 import { ClaudeCodeAccountCard } from './claude-code-account-card';
+import { CmdcodeImportForm } from './cmdcode-import';
 import { CodexAccountCard } from './codex-account-card';
 import { CodexImportForm } from './codex-import';
 import { CopilotQuotaCard } from './copilot-quota-card';
@@ -80,6 +81,7 @@ export function ProviderConfigSection({
   if (record.kind === 'azure') return <AzureConfig readOnly={readOnly} />;
   if (record.kind === 'ollama') return <OllamaConfig readOnly={readOnly} record={record} />;
   if (record.kind === 'copilot') return <CopilotConfig onPatch={onPatch} readOnly={readOnly} record={record} />;
+  if (record.kind === 'cmdcode') return <CmdcodeConfig onPatch={onPatch} readOnly={readOnly} record={record} />;
   return <OAuthConfig onPatch={onPatch} readOnly={readOnly} record={record} />;
 }
 
@@ -418,6 +420,86 @@ function CopilotConfig({ onPatch, readOnly, record }: {
             <Spinner className="justify-self-start" label={t('dashboard.upstreamEditor.copilot.waiting')} labelPosition="after" size="tiny" />
           </>)}
         </>}
+  </div>;
+}
+
+function CmdcodeConfig({ onPatch, readOnly, record }: {
+  readOnly: boolean;
+  record: Extract<UpstreamRecord, { kind: 'cmdcode' }>;
+  onPatch: (patch: { config?: unknown; state?: unknown }, persisted?: boolean) => void;
+}) {
+  const { t } = useTranslation();
+  const { control, getValues } = useFormContext<ValuesForKind<'cmdcode'>>();
+  const values = useWatch<UpstreamEditorValues>() as UpstreamEditorValues;
+  const config = values.config as typeof record.config;
+  const hasAccount = (config.apiKey ?? '').trim() !== '';
+  const [visible, setVisible] = useState(false);
+  const [open, setOpen] = useState(!hasAccount);
+  const [probing, setProbing] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const probeQuota = async () => {
+    setProbing(true); setError(null);
+    const result = await callApi(() => api.api.upstreams.cmdcode.probe.$post({
+      json: { record: previewRecord(record, values) },
+    }));
+    setProbing(false);
+    if (result.error) { setError(result.error.message); return; }
+    onPatch(result.data.patch, isPersisted(record));
+  };
+
+  const account = record.state.account;
+  return <div className="grid gap-4">
+    <Field label={t('dashboard.upstreamEditor.fields.baseUrl')}>
+      <Controller control={control} name="config.baseUrl" render={({ field }) => (
+        <Input
+          className="font-mono"
+          name={field.name}
+          onBlur={field.onBlur}
+          onChange={(_, data) => field.onChange(data.value)}
+          placeholder="https://api.commandcode.ai"
+          readOnly={readOnly}
+          ref={field.ref}
+          value={field.value}
+        />
+      )} />
+    </Field>
+    <Field label={t('dashboard.upstreamEditor.fields.apiKey')}>
+      <Controller control={control} name="config.apiKey" render={({ field }) => (
+        <SecretInput
+          revealed={visible}
+          value={field.value ?? ''}
+          onBlur={field.onBlur}
+          onChange={(_, data) => field.onChange(data.value)}
+          placeholder="sk-..."
+          readOnly={readOnly}
+          contentAfter={<TooltipIconButton
+            icon={visible ? <EyeOffRegular /> : <EyeRegular />}
+            label={visible ? t('dashboard.upstreamEditor.actions.hideSecret') : t('dashboard.upstreamEditor.actions.showSecret')}
+            onClick={() => setVisible(value => !value)}
+          />}
+        />
+      )} />
+    </Field>
+    {hasAccount && account !== null && <AccountSummary
+      kind="cmdcode"
+      subtitle={[account.email, account.plan].filter((part): part is string => part !== null && part !== '').join(' - ')}
+      title={account.name ?? account.email ?? providerLabel('cmdcode')}
+    />}
+    {error && <OutcomeMessageBar onDismiss={() => setError(null)}>{error}</OutcomeMessageBar>}
+    {hasAccount && !readOnly && !isPersisted(record) && <ReadyToSaveHint kind="cmdcode" />}
+    {hasAccount && !readOnly && <div className="flex flex-wrap items-center gap-2">
+      {isPersisted(record) && <Button disabledFocusable={probing} icon={probing ? <Spinner size="tiny" /> : <ArrowClockwiseRegular />} onClick={() => void probeQuota()}>
+        {t('dashboard.upstreamEditor.cmdcode.refreshQuota')}
+      </Button>}
+      <Button onClick={() => setOpen(value => !value)}>{open ? t('common.cancel') : t('dashboard.upstreamEditor.oauth.reimport')}</Button>
+    </div>}
+    {open && !readOnly && <CmdcodeImportForm
+      hasAccount={hasAccount}
+      getValues={getValues as () => UpstreamEditorValues}
+      onImported={patch => { onPatch(patch, isPersisted(record)); setOpen(false); }}
+      record={{ ...record, kind: 'cmdcode', config, state: values.state as Extract<UpstreamRecord, { kind: 'cmdcode' }>['state'] }}
+    />}
   </div>;
 }
 

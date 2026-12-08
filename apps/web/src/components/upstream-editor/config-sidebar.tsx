@@ -116,7 +116,7 @@ export function UpstreamConfigSidebar({
               onRefreshModels={onRefreshModels}
             />
           </EditorSection>
-          {(record.kind === 'copilot' || record.kind === 'codex' || record.kind === 'claude-code' || record.kind === 'ollama') && <EditorSection
+          {(record.kind === 'copilot' || record.kind === 'codex' || record.kind === 'claude-code' || record.kind === 'ollama' || record.kind === 'cmdcode') && <EditorSection
             title={t('dashboard.upstreamEditor.usageRefresh.title')}
           >
             <Controller control={control} name="usageRefreshIntervalMinutes" render={({ field }) => (

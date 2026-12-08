@@ -107,6 +107,10 @@ export const resolveUsagePricing = (
     return staticResolution(pricingForCodexModelKey(identity.modelKey), 'provider:codex');
   case 'claude-code':
     return staticResolution(pricingForClaudeCodeModelKey(identity.modelKey), 'provider:claude-code');
+  case 'cmdcode':
+    // The Command Code catalog carries no pricing metadata; usage repricing
+    // stays unpriced rather than inventing a rate.
+    return staticResolution(null, 'provider:cmdcode');
   default:
     provider satisfies never;
     throw new Error(`Unhandled provider: ${provider as string}`);

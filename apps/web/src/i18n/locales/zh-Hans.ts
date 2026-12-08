@@ -66,6 +66,7 @@ const zhHansCN = {
       codex: 'Codex',
       'claude-code': 'Claude Code',
       ollama: 'Ollama',
+      cmdcode: 'Command Code',
     },
     dashboard: {
       title: 'Dashboard',
@@ -520,6 +521,7 @@ const zhHansCN = {
           codex: 'ChatGPT Plus、Pro 或 Team',
           'claude-code': 'Claude Pro、Max 或 Team 订阅',
           ollama: 'ollama.com 或自托管服务',
+          cmdcode: 'Command Code 订阅',
         },
         models: {
           count_other: '{{count, number}} 个模型',
@@ -1080,6 +1082,12 @@ const zhHansCN = {
             empty: '尚无余额观测。此上游服务的第一个请求会带来一份，也可以点击刷新立即获取。',
             backgroundFailed: '最近一次后台刷新失败：{{message}}',
           },
+        },
+        cmdcode: {
+          importHint: '打开授权页面并批准访问，然后粘贴浏览器最终跳转到的完整回调 URL。',
+          refreshQuota: '刷新配额',
+          stateMismatch: '该回调属于另一次授权，请重新开始流程。',
+          missingApiKey: '回调 URL 中没有 API 密钥。',
         },
         oauth: {
           'refresh': '刷新凭据',

@@ -7,6 +7,7 @@ import { flagDefaultsForKind } from '../../data-plane/providers/registry.ts';
 import type { FlagOverrides, ProxyFallbackEntry, UpstreamProviderKind, UpstreamRecord } from '@floway-dev/provider';
 import { assertAzureUpstreamRecord } from '@floway-dev/provider-azure';
 import { assertClaudeCodeUpstreamRecord, assertClaudeCodeUpstreamState } from '@floway-dev/provider-claude-code';
+import { assertCmdcodeUpstreamRecord, assertCmdcodeUpstreamState, EMPTY_CMDCODE_STATE } from '@floway-dev/provider-cmdcode';
 import { assertCodexUpstreamRecord, assertCodexUpstreamState } from '@floway-dev/provider-codex';
 import { assertCopilotUpstreamRecord, assertCopilotUpstreamState } from '@floway-dev/provider-copilot';
 import { assertCustomUpstreamRecord } from '@floway-dev/provider-custom';
@@ -147,6 +148,18 @@ export const upstreamRecordToJson = (upstream: UpstreamRecord): RedactedSerializ
       state: upstream.state === null ? null : readOllamaUpstreamState(upstream.state),
     };
   }
+  case 'cmdcode': {
+    const { config } = assertCmdcodeUpstreamRecord(upstream);
+    assertCmdcodeUpstreamState(upstream.state);
+    return {
+      ...base,
+      kind: 'cmdcode',
+      config: { baseUrl: config.baseUrl, apiKeySet: hasSecret(config.apiKey) },
+      // The identity and quota snapshot are upstream-owned values with no
+      // secret in them, so the slot crosses whole.
+      state: clone(upstream.state),
+    };
+  }
   }
 };
 
@@ -179,6 +192,11 @@ export const upstreamRecordToFullJson = (upstream: UpstreamRecord): FullSerializ
   case 'ollama': {
     const record = assertOllamaUpstreamRecord(upstream);
     return { ...base, kind: 'ollama', config: clone(record.config), state: upstream.state === null ? null : readOllamaUpstreamState(upstream.state) };
+  }
+  case 'cmdcode': {
+    const record = assertCmdcodeUpstreamRecord(upstream);
+    assertCmdcodeUpstreamState(upstream.state);
+    return { ...base, kind: 'cmdcode', config: clone(record.config), state: clone(upstream.state) };
   }
   }
 };
@@ -219,5 +237,7 @@ export const blueprintUpstreamRecord = (kind: UpstreamProviderKind): BlueprintSe
     return { ...base, kind, config: { accounts: [] }, state: { accounts: [] } };
   case 'ollama':
     return { ...base, kind, config: { baseUrl: '', apiKey: '', cloudUsage: false, models: [] }, state: null };
+  case 'cmdcode':
+    return { ...base, kind, config: { baseUrl: '', apiKey: '' }, state: EMPTY_CMDCODE_STATE };
   }
 };

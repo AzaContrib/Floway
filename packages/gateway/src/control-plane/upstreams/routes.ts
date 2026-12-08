@@ -30,6 +30,7 @@ import {
 } from '@floway-dev/provider';
 import { assertAzureUpstreamRecord } from '@floway-dev/provider-azure';
 import { assertClaudeCodeUpstreamRecord, readClaudeCodeUpstreamState } from '@floway-dev/provider-claude-code';
+import { assertCmdcodeUpstreamRecord, readCmdcodeUpstreamState } from '@floway-dev/provider-cmdcode';
 import { type CodexQuotaSnapshotMap, type CodexUpstreamConfig, assertCodexUpstreamRecord, assertCodexUpstreamState, getCodexQuota, patchCodexIdentityMetadata } from '@floway-dev/provider-codex';
 import { parseCopilotUpstreamConfig, readCopilotUpstreamState } from '@floway-dev/provider-copilot';
 import { assertCustomUpstreamRecord } from '@floway-dev/provider-custom';
@@ -139,6 +140,10 @@ const normalizeConfig = (record: UpstreamRecord): ValidationResult<unknown> => {
     }
     if (record.kind === 'claude-code') {
       assertClaudeCodeUpstreamRecord(record);
+      return { ok: true, value: record.config };
+    }
+    if (record.kind === 'cmdcode') {
+      assertCmdcodeUpstreamRecord(record);
       return { ok: true, value: record.config };
     }
     return {
@@ -343,7 +348,7 @@ export const createUpstream = async (c: CtxWithJson<typeof createUpstreamBody>) 
   // Save. The per-kind assertXxxUpstreamRecord below narrows those opaque
   // payloads into their typed shape and rejects a POST that skipped the
   // credential step.
-  const stateFromBody = body.kind === 'copilot' || body.kind === 'codex' || body.kind === 'claude-code' ? body.state ?? null : null;
+  const stateFromBody = body.kind === 'copilot' || body.kind === 'codex' || body.kind === 'claude-code' || body.kind === 'cmdcode' ? body.state ?? null : null;
   const upstream: UpstreamRecord = {
     id: shortId('up'),
     kind: body.kind,
@@ -383,6 +388,7 @@ export const createUpstream = async (c: CtxWithJson<typeof createUpstreamBody>) 
     if (upstream.kind === 'copilot') readCopilotUpstreamState(stateFromBody);
     else if (upstream.kind === 'codex') assertCodexUpstreamState(stateFromBody);
     else if (upstream.kind === 'claude-code') readClaudeCodeUpstreamState(stateFromBody);
+    else if (upstream.kind === 'cmdcode') readCmdcodeUpstreamState(stateFromBody);
   } catch (err) {
     return c.json({ error: `Invalid state for ${upstream.kind}: ${errorMessage(err)}` }, 400);
   }
