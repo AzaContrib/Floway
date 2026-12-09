@@ -9,7 +9,7 @@ import type { UpstreamRecord } from '@floway-dev/upstream';
 import type { BlueprintUpstreamRecordBase, SerializedUpstreamRecordBase } from '@floway-dev/upstream-control-plane';
 import { createVendorControlPlaneRouteTestApp } from '@floway-dev/upstream-control-plane/testing';
 
-const config = { baseUrl: 'https://api.commandcode.ai', apiKey: 'cc-test-key', zdr: false } as const;
+const config = { baseUrl: 'https://api.commandcode.ai', apiKey: 'cc-test-key', zdr: false, cliVersion: '1.96.2' } as const;
 
 const authed = (session: string, body: unknown): RequestInit => ({
   method: 'POST',
@@ -105,14 +105,14 @@ test('serialization redacts the API key, keeps it only in the full form, and blu
   const record = cmdcodeRecord();
   expect(cmdcodeControlPlaneRegistration.serializeRedacted(serializeBase(record), record, [])).toMatchObject({
     kind: 'cmdcode',
-    config: { baseUrl: 'https://api.commandcode.ai', apiKeySet: true, zdr: false },
+    config: { baseUrl: 'https://api.commandcode.ai', apiKeySet: true, zdr: false, cliVersion: '1.96.2' },
   });
   expect(cmdcodeControlPlaneRegistration.serializeRedacted(serializeBase(record), record, [])).not.toHaveProperty('apiKey');
   expect(fullEnvelope(record)).toMatchObject({ kind: 'cmdcode', config });
   const { hue: _hue, ...base }: BlueprintUpstreamRecordBase & { hue: number } = serializeBase(cmdcodeRecord({ id: '', name: '' }));
   expect(cmdcodeControlPlaneRegistration.serializeBlueprint(base)).toMatchObject({
     kind: 'cmdcode',
-    config: { baseUrl: 'https://api.commandcode.ai', apiKey: '', zdr: false },
+    config: { baseUrl: 'https://api.commandcode.ai', apiKey: '', zdr: false, cliVersion: '1.96.2' },
     state: { account: null, quota: null },
   });
 });

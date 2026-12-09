@@ -123,6 +123,10 @@ export const resolveUsagePricing = (
     return staticResolution(pricingForChatGPTPublicModelId(model), 'upstream:chatgpt');
   case 'claude-code':
     return staticResolution(pricingForClaudeCodePublicModelId(model), 'upstream:claude-code');
+  case 'cmdcode':
+    // The Command Code catalog carries no pricing metadata; usage repricing
+    // stays unpriced rather than inventing a rate.
+    return staticResolution(null, 'upstream:cmdcode');
   default:
     kind satisfies never;
     throw new Error(`Unhandled upstream kind: ${kind as string}`);

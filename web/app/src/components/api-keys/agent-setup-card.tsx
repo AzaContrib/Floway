@@ -168,7 +168,7 @@ function AgentConfigSnippets({ agent, apiKey, clipboard, configuration, onPlatfo
   if (agent === 'floway-cli') {
     return <div className="grid gap-2 border-t border-t-solid border-fui-divider pt-4">
       <Text size={200} className="text-fui-fg2">
-        <Trans components={{ path: <code className="font-mono mono-size-xs" /> }} i18nKey="dashboard.apiKeys.configuration.flowayCliHint" />
+        <Trans components={{ path: <code className="font-mono mono-size-xs" /> }} i18nKey="apiKeys.configuration.flowayCliHint" />
       </Text>
     </div>;
   }
@@ -212,7 +212,7 @@ function AgentConfigurationFields({ agent, configuration, models, onChange }: {
 
   if (agent === 'floway-cli') {
     return <Text size={200} className="text-fui-fg2">
-      <Trans components={{ path: <code className="font-mono mono-size-xs" /> }} i18nKey="dashboard.apiKeys.configuration.flowayCliHint" />
+      <Trans components={{ path: <code className="font-mono mono-size-xs" /> }} i18nKey="apiKeys.configuration.flowayCliHint" />
     </Text>;
   }
 

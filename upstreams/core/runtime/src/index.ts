@@ -161,15 +161,19 @@ export {
   createSnapshotConfigReader,
   DIRECT_FALLBACK_IDS,
   isDirectFallbackId,
+  isModelAllowed,
   normalizeDisabledPublicModelIds,
+  normalizeEnabledPublicModelIds,
+  normalizeModelFilterMode,
   normalizeProxyFallbackList,
   normalizeUpstreamHue,
   parseDisabledPublicModelIdsWire,
+  parseEnabledPublicModelIdsWire,
   toUpstreamSnapshot,
   UPSTREAM_HUE_DEGREES,
   UpstreamGoneError,
 } from '@floway-dev/upstream-shared';
-export type { ProxyFallbackEntry, UpstreamKind, UpstreamRecord, UpstreamSnapshot } from '@floway-dev/upstream-shared';
+export type { ModelFilterMode, ProxyFallbackEntry, UpstreamKind, UpstreamRecord, UpstreamSnapshot } from '@floway-dev/upstream-shared';
 
 export { createUpstreamRuntimeRepo } from './repo.ts';
 export type { UpstreamRuntimeRepo, UpstreamStateRepo } from './repo.ts';

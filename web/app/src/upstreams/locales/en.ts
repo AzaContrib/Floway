@@ -3,6 +3,7 @@ import { chatgptWebEn } from '@floway-dev/upstream-chatgpt-web/locales/en';
 import { claudeCodeWebEn } from '@floway-dev/upstream-claude-code-web/locales/en';
 import { copilotWebEn } from '@floway-dev/upstream-copilot-web/locales/en';
 import { customWebEn } from '@floway-dev/upstream-custom-web/locales/en';
+import { cmdcodeWebEn } from '@floway-dev/upstream-cmdcode-web/locales/en';
 import { kimiCodeWebEn } from '@floway-dev/upstream-kimi-code-web/locales/en';
 import { ollamaWebEn } from '@floway-dev/upstream-ollama-web/locales/en';
 import { vertexWebEn } from '@floway-dev/upstream-vertex-web/locales/en';
@@ -15,5 +16,6 @@ export const upstreamVendorsEn = {
   chatgpt: chatgptWebEn,
   'claude-code': claudeCodeWebEn,
   'kimi-code': kimiCodeWebEn,
+  cmdcode: cmdcodeWebEn,
   ollama: ollamaWebEn,
 } as const;
