@@ -32,13 +32,15 @@ const draftBaseUrl = (config: unknown): string => {
   return cmdcodeBaseUrlOrDefault(undefined);
 };
 
+const draftZdr = (config: unknown): boolean => isRecord(config) && config.zdr === true;
+
 const resolveFetcher = async (c: Parameters<typeof getRuntimeLocation>[0], record: { id: string; proxy_fallback_list?: unknown }): Promise<Fetcher> => await resolveControlPlaneFetcher({
   override: Array.isArray(record.proxy_fallback_list) ? record.proxy_fallback_list as never : undefined,
   upstreamId: record.id === '' ? undefined : record.id,
   runtimeLocation: getRuntimeLocation(c),
 });
 
-const ingest = async (input: { apiKey: string; baseUrl: string; fetcher: Fetcher }): Promise<{ config: CmdcodeUpstreamConfig; state: CmdcodeUpstreamState }> => {
+const ingest = async (input: { apiKey: string; baseUrl: string; zdr: boolean; fetcher: Fetcher }): Promise<{ config: CmdcodeUpstreamConfig; state: CmdcodeUpstreamState }> => {
   const identity = await fetchCmdcodeAccountIdentity(input);
   let quota: CmdcodeQuotaEntry | null = null;
   try {
@@ -50,7 +52,7 @@ const ingest = async (input: { apiKey: string; baseUrl: string; fetcher: Fetcher
     if (error instanceof CmdcodeApiKeyRejectedError) throw error;
   }
   return {
-    config: { baseUrl: input.baseUrl, apiKey: input.apiKey },
+    config: { baseUrl: input.baseUrl, apiKey: input.apiKey, zdr: input.zdr },
     state: {
       account: { fetchedAt: Date.now(), name: identity.name, email: identity.email, plan: identity.plan },
       quota,
@@ -88,7 +90,7 @@ export const cmdcodeOAuthExchange = async (c: CtxWithJson<typeof cmdcodeOAuthExc
 
   let ingestion: { config: CmdcodeUpstreamConfig; state: CmdcodeUpstreamState };
   try {
-    ingestion = await ingest({ apiKey: callback.apiKey, baseUrl: draftBaseUrl(record.config), fetcher });
+    ingestion = await ingest({ apiKey: callback.apiKey, baseUrl: draftBaseUrl(record.config), zdr: draftZdr(record.config), fetcher });
   } catch (err) {
     return c.json({ error: errorMessage(err) }, 400);
   }

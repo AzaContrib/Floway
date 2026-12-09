@@ -15,7 +15,7 @@ import { joinBaseAndPath, type FetchInit, type UpstreamFetchOptions } from '@flo
 
 // The baseline identity every Command Code call carries, used by generation,
 // catalog and quota requests alike.
-export const cmdcodeHeaders = (apiKey: string, sessionId?: string): Headers => {
+export const cmdcodeHeaders = (apiKey: string, sessionId?: string, zdr = false): Headers => {
   const headers = new Headers({
     Authorization: `Bearer ${apiKey}`,
     'User-Agent': CMDCODE_USER_AGENT,
@@ -25,6 +25,7 @@ export const cmdcodeHeaders = (apiKey: string, sessionId?: string): Headers => {
   // Generation-only headers: the project slug, the taste-learning opt-out and
   // the per-conversation session id the upstream uses for sticky routing and
   // prompt caching.
+  if (zdr) headers.set('X-Cmd-Zdr', '1');
   if (sessionId !== undefined) {
     headers.set('x-project-slug', CMDCODE_PROJECT_SLUG);
     headers.set('x-taste-learning', CMDCODE_TASTE_LEARNING);
@@ -38,7 +39,7 @@ export const cmdcodeFetchGenerate = async (
   init: FetchInit,
   options: UpstreamFetchOptions & { sessionId: string },
 ): Promise<Response> => {
-  const headers = cmdcodeHeaders(config.apiKey, options.sessionId);
+  const headers = cmdcodeHeaders(config.apiKey, options.sessionId, config.zdr);
   headers.set('Content-Type', 'application/json');
   headers.set('Accept', 'text/event-stream');
   for (const [name, value] of options.extraHeaders ?? []) headers.set(name, value);

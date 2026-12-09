@@ -223,7 +223,7 @@ export type BlueprintSerializedUpstreamRecord =
   | (BlueprintUpstreamRecordBase & { kind: 'codex'; config: { accounts: CodexAccountIdentity[] }; state: { accounts: CodexAccountCredential[] } })
   | (BlueprintUpstreamRecordBase & { kind: 'claude-code'; config: { accounts: ClaudeCodeAccountIdentity[] }; state: { accounts: ClaudeCodeAccountCredential[] } })
   | (BlueprintUpstreamRecordBase & { kind: 'ollama'; config: StoredOllamaUpstreamConfig; state: null })
-  | (BlueprintUpstreamRecordBase & { kind: 'cmdcode'; config: { baseUrl: string; apiKey: string }; state: StoredCmdcodeUpstreamState });
+  | (BlueprintUpstreamRecordBase & { kind: 'cmdcode'; config: { baseUrl: string; apiKey: string; zdr: boolean }; state: StoredCmdcodeUpstreamState });
 
 export interface ModelsCacheStatus {
   fetchedAt: number | null;

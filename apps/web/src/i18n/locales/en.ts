@@ -1131,10 +1131,9 @@ const en = {
           },
         },
         cmdcode: {
-          importHint: 'Open the authorization page, approve access, then paste the full callback URL the browser lands on.',
           refreshQuota: 'Refresh quota',
-          stateMismatch: 'The callback belongs to a different authorization attempt. Restart the flow.',
-          missingApiKey: 'The callback URL does not carry an API key.',
+          zdr: 'Zero data retention (ZDR)',
+          zdrHint: 'Send X-Cmd-Zdr: 1 with generation requests. Use only with models that support ZDR.',
         },
         oauth: {
           refresh: 'Refresh credential',

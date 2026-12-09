@@ -7,7 +7,7 @@ import { flagDefaultsForKind } from '../../data-plane/providers/registry.ts';
 import type { FlagOverrides, ProxyFallbackEntry, UpstreamProviderKind, UpstreamRecord } from '@floway-dev/provider';
 import { assertAzureUpstreamRecord } from '@floway-dev/provider-azure';
 import { assertClaudeCodeUpstreamRecord, assertClaudeCodeUpstreamState } from '@floway-dev/provider-claude-code';
-import { assertCmdcodeUpstreamRecord, assertCmdcodeUpstreamState, EMPTY_CMDCODE_STATE } from '@floway-dev/provider-cmdcode';
+import { assertCmdcodeUpstreamRecord, assertCmdcodeUpstreamState, CMDCODE_DEFAULT_BASE_URL, EMPTY_CMDCODE_STATE } from '@floway-dev/provider-cmdcode';
 import { assertCodexUpstreamRecord, assertCodexUpstreamState } from '@floway-dev/provider-codex';
 import { assertCopilotUpstreamRecord, assertCopilotUpstreamState } from '@floway-dev/provider-copilot';
 import { assertCustomUpstreamRecord } from '@floway-dev/provider-custom';
@@ -154,7 +154,7 @@ export const upstreamRecordToJson = (upstream: UpstreamRecord): RedactedSerializ
     return {
       ...base,
       kind: 'cmdcode',
-      config: { baseUrl: config.baseUrl, apiKeySet: hasSecret(config.apiKey) },
+      config: { baseUrl: config.baseUrl, apiKeySet: hasSecret(config.apiKey), zdr: config.zdr },
       // The identity and quota snapshot are upstream-owned values with no
       // secret in them, so the slot crosses whole.
       state: clone(upstream.state),
@@ -238,6 +238,6 @@ export const blueprintUpstreamRecord = (kind: UpstreamProviderKind): BlueprintSe
   case 'ollama':
     return { ...base, kind, config: { baseUrl: '', apiKey: '', cloudUsage: false, models: [] }, state: null };
   case 'cmdcode':
-    return { ...base, kind, config: { baseUrl: '', apiKey: '' }, state: EMPTY_CMDCODE_STATE };
+    return { ...base, kind, config: { baseUrl: CMDCODE_DEFAULT_BASE_URL, apiKey: '', zdr: false }, state: EMPTY_CMDCODE_STATE };
   }
 };

@@ -9,7 +9,6 @@ import { useEffect, useRef, useState } from 'react';
 import { Controller, useFormContext, useWatch } from 'react-hook-form';
 
 import { ClaudeCodeAccountCard } from './claude-code-account-card';
-import { CmdcodeImportForm } from './cmdcode-import';
 import { CodexAccountCard } from './codex-account-card';
 import { CodexImportForm } from './codex-import';
 import { CopilotQuotaCard } from './copilot-quota-card';
@@ -429,12 +428,11 @@ function CmdcodeConfig({ onPatch, readOnly, record }: {
   onPatch: (patch: { config?: unknown; state?: unknown }, persisted?: boolean) => void;
 }) {
   const { t } = useTranslation();
-  const { control, getValues } = useFormContext<ValuesForKind<'cmdcode'>>();
+  const { control } = useFormContext<ValuesForKind<'cmdcode'>>();
   const values = useWatch<UpstreamEditorValues>() as UpstreamEditorValues;
   const config = values.config as typeof record.config;
   const hasAccount = (config.apiKey ?? '').trim() !== '';
   const [visible, setVisible] = useState(false);
-  const [open, setOpen] = useState(!hasAccount);
   const [probing, setProbing] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -481,6 +479,15 @@ function CmdcodeConfig({ onPatch, readOnly, record }: {
         />
       )} />
     </Field>
+    <Controller control={control} name="config.zdr" render={({ field }) => (
+      <SwitchSetting
+        checked={field.value === true}
+        description={t('dashboard.upstreamEditor.cmdcode.zdrHint')}
+        disabled={readOnly}
+        label={t('dashboard.upstreamEditor.cmdcode.zdr')}
+        onChange={checked => field.onChange(checked)}
+      />
+    )} />
     {hasAccount && account !== null && <AccountSummary
       kind="cmdcode"
       subtitle={[account.email, account.plan].filter((part): part is string => part !== null && part !== '').join(' - ')}
@@ -492,14 +499,7 @@ function CmdcodeConfig({ onPatch, readOnly, record }: {
       {isPersisted(record) && <Button disabledFocusable={probing} icon={probing ? <Spinner size="tiny" /> : <ArrowClockwiseRegular />} onClick={() => void probeQuota()}>
         {t('dashboard.upstreamEditor.cmdcode.refreshQuota')}
       </Button>}
-      <Button onClick={() => setOpen(value => !value)}>{open ? t('common.cancel') : t('dashboard.upstreamEditor.oauth.reimport')}</Button>
     </div>}
-    {open && !readOnly && <CmdcodeImportForm
-      hasAccount={hasAccount}
-      getValues={getValues as () => UpstreamEditorValues}
-      onImported={patch => { onPatch(patch, isPersisted(record)); setOpen(false); }}
-      record={{ ...record, kind: 'cmdcode', config, state: values.state as Extract<UpstreamRecord, { kind: 'cmdcode' }>['state'] }}
-    />}
   </div>;
 }
 
@@ -514,6 +514,7 @@ function OAuthConfig({ onPatch, readOnly, record }: {
   const values = useWatch<UpstreamEditorValues>() as UpstreamEditorValues;
   const config = values.config as typeof record.config;
   const hasAccount = config.accounts.length > 0;
+  const [open, setOpen] = useState(!hasAccount);
   const [refreshing, setRefreshing] = useState(false);
 
   const refreshCredential = async () => {
@@ -527,7 +528,6 @@ function OAuthConfig({ onPatch, readOnly, record }: {
     if (result.error) { setError(result.error.message); return; }
     onPatch(result.data.patch, isPersisted(record));
   };
-  const [open, setOpen] = useState(!hasAccount);
   const [probing, setProbing] = useState(false);
 
   const probeQuota = async () => {

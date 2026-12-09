@@ -8,11 +8,15 @@
 // the record is shaped like the other account providers rather than like
 // `custom`.
 
+import { CMDCODE_DEFAULT_BASE_URL } from './constants.ts';
 import { isRecord, type UpstreamRecord } from '@floway-dev/provider';
 
 export interface CmdcodeUpstreamConfig {
   baseUrl: string;
   apiKey: string;
+  // Ask the upstream for zero data retention. The official CLI sends
+  // `X-Cmd-Zdr: 1` when the account or global setting enables it.
+  zdr: boolean;
 }
 
 export type CmdcodeUpstreamRecord = UpstreamRecord & {
@@ -25,8 +29,11 @@ const nonEmptyStringField = (value: unknown, field: string): string => {
   return value.trim();
 };
 
+// A blank base URL means the default Command Code origin; the field is only
+// an override for operators who point the upstream elsewhere.
 const baseUrlField = (value: unknown): string => {
-  const baseUrl = nonEmptyStringField(value, 'baseUrl');
+  const raw = value ?? '';
+  const baseUrl = typeof raw === 'string' && raw.trim() !== '' ? raw.trim() : CMDCODE_DEFAULT_BASE_URL;
   try {
     const parsed = new URL(baseUrl);
     if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') throw new Error('invalid protocol');
@@ -45,6 +52,8 @@ export const parseCmdcodeUpstreamConfig = (config: unknown): CmdcodeUpstreamConf
   return {
     baseUrl: baseUrlField(config.baseUrl),
     apiKey: nonEmptyStringField(config.apiKey, 'apiKey'),
+    // Records written before ZDR existed read as the upstream default (off).
+    zdr: config.zdr === true,
   };
 };
 

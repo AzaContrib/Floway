@@ -1084,10 +1084,9 @@ const zhHansCN = {
           },
         },
         cmdcode: {
-          importHint: '打开授权页面并批准访问，然后粘贴浏览器最终跳转到的完整回调 URL。',
           refreshQuota: '刷新配额',
-          stateMismatch: '该回调属于另一次授权，请重新开始流程。',
-          missingApiKey: '回调 URL 中没有 API 密钥。',
+          zdr: '零数据保留（ZDR）',
+          zdrHint: '在生成请求中发送 X-Cmd-Zdr: 1。请仅对支持 ZDR 的模型启用。',
         },
         oauth: {
           'refresh': '刷新凭据',

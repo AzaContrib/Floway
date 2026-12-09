@@ -3276,7 +3276,7 @@ test('manual Ollama usage refresh commits activity and current balance together'
 // --- POST /api/upstreams/cmdcode/* ---
 
 const CMDCODE_BASE = 'https://cmdcode.example.com';
-const cmdcodeConfig = { baseUrl: CMDCODE_BASE, apiKey: 'cc_key' };
+const cmdcodeConfig = { baseUrl: CMDCODE_BASE, apiKey: 'cc_key', zdr: false };
 const cmdcodeState = { account: null, quota: null };
 
 const cmdcodeCreateBody = (overrides: Record<string, unknown> = {}) => ({
@@ -3288,6 +3288,19 @@ const cmdcodeCreateBody = (overrides: Record<string, unknown> = {}) => ({
   flag_overrides: {},
   proxy_fallback_list: MOCKED_FETCH_EGRESS,
   ...overrides,
+});
+
+test('POST /api/upstreams defaults a blank cmdcode base URL to the Command Code origin', async () => {
+  const { repo, adminSession } = await setupAppTest();
+  await repo.upstreams.deleteAll();
+
+  const resp = await requestApp('/api/upstreams', authed(adminSession, cmdcodeCreateBody({
+    config: { baseUrl: '   ', apiKey: 'cc_key', zdr: true },
+  })));
+  assertEquals(resp.status, 201);
+  const created = await resp.json() as JsonObject;
+  assertEquals(created.config.baseUrl, 'https://api.commandcode.ai');
+  assertEquals(created.config.zdr, true);
 });
 
 test('POST /api/upstreams/cmdcode/oauth/authorize-url stamps the SPA state into the studio URL', async () => {
@@ -3325,7 +3338,7 @@ test('POST /api/upstreams/cmdcode/oauth/exchange in create state returns a confi
       }));
       assertEquals(resp.status, 200);
       const body = await resp.json() as JsonObject;
-      assertEquals(body.patch.config, { baseUrl: CMDCODE_BASE, apiKey: 'cc_new' });
+      assertEquals(body.patch.config, { baseUrl: CMDCODE_BASE, apiKey: 'cc_new', zdr: false });
       assertEquals(body.patch.state.account.email, 'ada@example.com');
       assertEquals(body.patch.state.account.plan, 'individual-pro');
       assertEquals(body.patch.state.quota.data.plan.planId, 'individual-pro');
