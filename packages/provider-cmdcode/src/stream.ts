@@ -20,7 +20,6 @@
 // https://github.com/peach0x33a/cmdcode2api/blob/a93ee0d/internal/app/handler.go#L475-L490
 
 import { createAnthropicMessagesUsage, type AnthropicMessagesStreamEventEx } from '@floway-dev/protocols/anthropic-messages';
-import { parseSSEStream } from '@floway-dev/protocols/common';
 import type { ProtocolFrame } from '@floway-dev/protocols/common';
 
 interface CmdcodeStreamEvent {
@@ -185,6 +184,54 @@ const messageDelta = (
 // The stream is a pull-based generator over the upstream SSE frames, with the
 // Anthropic wire built up as each event arrives: a content block is opened on
 // its first delta and closed before the next block or the terminal events.
+// The upstream labels its response `text/event-stream`, but the body is
+// newline-delimited JSON: one event per line, with no `data:` prefix. Older
+// deployments used SSE frames, so a `data:` prefix is stripped when present and
+// the SSE control fields are skipped.
+const cmdcodeFrames = async function* (
+  body: ReadableStream<Uint8Array>,
+  signal?: AbortSignal,
+): AsyncGenerator<string> {
+  const reader = body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = '';
+  const cancelReader = async () => {
+    try {
+      await reader.cancel();
+    } catch {
+      // The peer may already have closed the stream.
+    }
+  };
+  const takeLine = (line: string): string | null => {
+    const trimmed = line.trim();
+    if (trimmed === '' || trimmed.startsWith(':')) return null;
+    if (trimmed.startsWith('event:') || trimmed.startsWith('id:') || trimmed.startsWith('retry:')) return null;
+    return trimmed.startsWith('data:') ? trimmed.slice(5).trim() : trimmed;
+  };
+  try {
+    while (true) {
+      if (signal?.aborted) return;
+      const { done, value } = await reader.read();
+      if (signal?.aborted) return;
+      if (done) break;
+      buffer += decoder.decode(value, { stream: true });
+      let newline = buffer.indexOf('\n');
+      while (newline >= 0) {
+        const line = buffer.slice(0, newline);
+        buffer = buffer.slice(newline + 1);
+        const data = takeLine(line);
+        if (data !== null) yield data;
+        newline = buffer.indexOf('\n');
+      }
+    }
+    buffer += decoder.decode();
+    const data = takeLine(buffer);
+    if (data !== null) yield data;
+  } finally {
+    await cancelReader();
+  }
+};
+
 export const parseCmdcodeStream = async function* (
   body: ReadableStream<Uint8Array>,
   options: { signal?: AbortSignal; model: string },
@@ -250,8 +297,8 @@ export const parseCmdcodeStream = async function* (
     return events;
   };
 
-  for await (const frame of parseSSEStream(body, { signal: options.signal })) {
-    const data = frame.data.trim();
+  for await (const raw of cmdcodeFrames(body, options.signal)) {
+    const data = raw.trim();
     if (data === '') continue;
     if (data === '[DONE]') {
       if (!state.finished) throw new Error('Command Code stream sent [DONE] before a finish event');

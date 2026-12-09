@@ -42,6 +42,10 @@ export interface CmdcodeGenerateRequest {
     date: string;
     environment: string;
     structure: string[];
+    isGitRepo: boolean;
+    currentBranch: string;
+    mainBranch: string;
+    gitStatus: string;
     recentCommits: unknown[];
   };
   memory: null;
@@ -153,14 +157,15 @@ const toolResultValue = (content: unknown): { value: string; images: CmdcodePart
   return { value: texts.join('\n'), images };
 };
 
-const contentParts = (role: string, content: unknown): { parts: CmdcodePart[]; images: CmdcodePart[] } => {
+const contentParts = (role: string, content: unknown): { parts: CmdcodePart[]; toolResults: CmdcodePart[]; images: CmdcodePart[] } => {
   const parts: CmdcodePart[] = [];
+  const toolResults: CmdcodePart[] = [];
   const images: CmdcodePart[] = [];
   if (typeof content === 'string') {
     if (content !== '') parts.push({ type: 'text', text: content });
-    return { parts, images };
+    return { parts, toolResults, images };
   }
-  if (!Array.isArray(content)) return { parts, images };
+  if (!Array.isArray(content)) return { parts, toolResults, images };
   for (const block of content) {
     if (!isObject(block)) continue;
     switch (block.type) {
@@ -184,8 +189,9 @@ const contentParts = (role: string, content: unknown): { parts: CmdcodePart[]; i
     case 'tool_result': {
       if (typeof block.tool_use_id !== 'string' || block.tool_use_id === '') throw new CmdcodeInvalidRequestError('tool_result block requires tool_use_id');
       const { value, images: resultImages } = toolResultValue(block.content);
-      // The tool name is filled in by the caller from the matching tool_use.
-      parts.push({ type: 'tool-result', toolCallId: block.tool_use_id, toolName: '', output: { type: 'text', value } });
+      // The upstream's tool turn is the AI SDK shape: a `tool` role carrying
+      // `tool-result` parts. The tool name is filled from the matching call.
+      toolResults.push({ type: 'tool-result', toolCallId: block.tool_use_id, toolName: '', output: { type: 'text', value } });
       images.push(...resultImages);
       break;
     }
@@ -193,7 +199,7 @@ const contentParts = (role: string, content: unknown): { parts: CmdcodePart[]; i
       break;
     }
   }
-  return { parts, images };
+  return { parts, toolResults, images };
 };
 
 const messagesToCmdcode = (messages: AnthropicMessagesPayload['messages']): CmdcodeMessage[] => {
@@ -206,15 +212,15 @@ const messagesToCmdcode = (messages: AnthropicMessagesPayload['messages']): Cmdc
         if (isObject(block) && block.type === 'tool_use' && typeof block.id === 'string' && typeof block.name === 'string') toolNames.set(block.id, block.name);
       }
     }
-    const { parts, images } = contentParts(message.role, message.content);
-    for (const part of parts) {
-      if (part.type === 'tool-result' && part.toolName === '') part.toolName = toolNames.get(part.toolCallId) ?? '';
+    const { parts, toolResults, images } = contentParts(message.role, message.content);
+    for (const result of toolResults) {
+      if (result.type === 'tool-result' && result.toolName === '') result.toolName = toolNames.get(result.toolCallId) ?? '';
     }
-    if (parts.some(part => part.type === 'tool-result' && part.toolName === '')) {
+    if (toolResults.some(result => result.type === 'tool-result' && result.toolName === '')) {
       throw new CmdcodeInvalidRequestError('tool_result has no matching tool_use to take its tool name from');
     }
-    // Tool results ride on the user role; the upstream has no separate tool turn
-    out.push({ role: message.role === 'assistant' ? 'assistant' : 'user', content: parts });
+    if (toolResults.length > 0) out.push({ role: 'tool', content: toolResults });
+    if (parts.length > 0) out.push({ role: message.role === 'assistant' ? 'assistant' : 'user', content: parts });
     if (images.length > 0) out.push({ role: 'user', content: images });
   }
   return out;
@@ -258,6 +264,10 @@ export const anthropicMessagesToCmdcode = (input: {
       date: input.date,
       environment: input.environment,
       structure: [],
+      isGitRepo: false,
+      currentBranch: '',
+      mainBranch: '',
+      gitStatus: '',
       recentCommits: [],
     },
     memory: null,

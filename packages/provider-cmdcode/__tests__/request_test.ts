@@ -25,6 +25,7 @@ describe('anthropicMessagesToCmdcode', () => {
     expect(body.params.messages).toEqual([{ role: 'user', content: [{ type: 'text', text: 'Hello' }] }]);
     expect(body.params.system).toBe('Be brief');
     expect(body.params.stream).toBe(true);
+    expect(body.config).toMatchObject({ isGitRepo: false, currentBranch: '', mainBranch: '', gitStatus: '' });
   });
 
   it('maps the cliff effort aliases onto the upstream spellings', () => {
@@ -34,6 +35,19 @@ describe('anthropicMessagesToCmdcode', () => {
 
   it('rejects an unknown effort instead of forwarding it', () => {
     expect(() => convert({ output_config: { effort: 'extreme' } } as never)).toThrow(CmdcodeInvalidRequestError);
+  });
+
+  it('turns a tool_result block into a tool-role message with the AI SDK part', () => {
+    const body = convert({
+      messages: [
+        { role: 'assistant', content: [{ type: 'tool_use', id: 'toolu_1', name: 'lookup', input: { q: 'x' } }] },
+        { role: 'user', content: [{ type: 'tool_result', tool_use_id: 'toolu_1', content: 'result text' }] },
+      ],
+    } as never);
+    expect(body.params.messages[1]).toEqual({
+      role: 'tool',
+      content: [{ type: 'tool-result', toolCallId: 'toolu_1', toolName: 'lookup', output: { type: 'text', value: 'result text' } }],
+    });
   });
 
   it('turns a tool_use block into a tool-call part', () => {
