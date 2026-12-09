@@ -29,6 +29,7 @@
     "@floway-dev/upstream-cmdcode-control-plane": "workspace:*",
     "@floway-dev/upstream-kimi-code-control-plane": "workspace:*",
     "@floway-dev/upstream-ollama-control-plane": "workspace:*",
+    "@floway-dev/upstream-opencode-control-plane": "workspace:*",
     "@floway-dev/upstream-vertex-control-plane": "workspace:*"
   },
   "devDependencies": {

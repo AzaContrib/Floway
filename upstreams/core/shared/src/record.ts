@@ -3,7 +3,7 @@ import type { ModelPrefixConfig } from './model-prefix.ts';
 import type { UpstreamOptionOverrides } from './options.ts';
 import type { ProxyFallbackEntry } from './proxy-fallback-list.ts';
 
-export const ALL_UPSTREAM_KINDS = ['copilot', 'custom', 'azure', 'vertex', 'chatgpt', 'claude-code', 'kimi-code', 'ollama', 'cmdcode'] as const;
+export const ALL_UPSTREAM_KINDS = ['copilot', 'custom', 'azure', 'vertex', 'chatgpt', 'claude-code', 'kimi-code', 'ollama', 'cmdcode', 'opencode'] as const;
 export type UpstreamKind = typeof ALL_UPSTREAM_KINDS[number];
 
 // `upstreams.kind` only enforces `length(kind) > 0` in SQLite, so valid

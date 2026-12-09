@@ -24,6 +24,7 @@
     "@floway-dev/upstream-cmdcode-web": "workspace:*",
     "@floway-dev/upstream-kimi-code-web": "workspace:*",
     "@floway-dev/upstream-ollama-web": "workspace:*",
+    "@floway-dev/upstream-opencode-web": "workspace:*",
     "@floway-dev/upstream-shared": "workspace:*",
     "@floway-dev/upstream-vertex-web": "workspace:*",
     "@floway-dev/upstream-web": "workspace:*",

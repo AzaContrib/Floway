@@ -6,6 +6,7 @@ import { customWebZhHans } from '@floway-dev/upstream-custom-web/locales/zh-Hans
 import { cmdcodeWebZhHans } from '@floway-dev/upstream-cmdcode-web/locales/zh-Hans';
 import { kimiCodeWebZhHans } from '@floway-dev/upstream-kimi-code-web/locales/zh-Hans';
 import { ollamaWebZhHans } from '@floway-dev/upstream-ollama-web/locales/zh-Hans';
+import { opencodeWebZhHans } from '@floway-dev/upstream-opencode-web/locales/zh-Hans';
 import { vertexWebZhHans } from '@floway-dev/upstream-vertex-web/locales/zh-Hans';
 
 export const upstreamVendorsZhHans = {
@@ -18,4 +19,5 @@ export const upstreamVendorsZhHans = {
   'kimi-code': kimiCodeWebZhHans,
   cmdcode: cmdcodeWebZhHans,
   ollama: ollamaWebZhHans,
+  opencode: opencodeWebZhHans,
 } as const;

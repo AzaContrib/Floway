@@ -6,6 +6,7 @@ import { customWebEn } from '@floway-dev/upstream-custom-web/locales/en';
 import { cmdcodeWebEn } from '@floway-dev/upstream-cmdcode-web/locales/en';
 import { kimiCodeWebEn } from '@floway-dev/upstream-kimi-code-web/locales/en';
 import { ollamaWebEn } from '@floway-dev/upstream-ollama-web/locales/en';
+import { opencodeWebEn } from '@floway-dev/upstream-opencode-web/locales/en';
 import { vertexWebEn } from '@floway-dev/upstream-vertex-web/locales/en';
 
 export const upstreamVendorsEn = {
@@ -18,4 +19,5 @@ export const upstreamVendorsEn = {
   'kimi-code': kimiCodeWebEn,
   cmdcode: cmdcodeWebEn,
   ollama: ollamaWebEn,
+  opencode: opencodeWebEn,
 } as const;

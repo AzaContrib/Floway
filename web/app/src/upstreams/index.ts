@@ -8,6 +8,7 @@ import { customWebRegistration } from '@floway-dev/upstream-custom-web';
 import { cmdcodeWebRegistration } from '@floway-dev/upstream-cmdcode-web';
 import { kimiCodeWebRegistration } from '@floway-dev/upstream-kimi-code-web';
 import { ollamaWebRegistration } from '@floway-dev/upstream-ollama-web';
+import { opencodeWebRegistration } from '@floway-dev/upstream-opencode-web';
 import { vertexWebRegistration } from '@floway-dev/upstream-vertex-web';
 import {
   initUpstreamWebRuntime,
@@ -27,6 +28,7 @@ const BUILTIN_UPSTREAM_WEB_REGISTRATIONS = [
   kimiCodeWebRegistration,
   cmdcodeWebRegistration,
   ollamaWebRegistration,
+  opencodeWebRegistration,
 ] as const;
 
 initUpstreamWebRuntime({

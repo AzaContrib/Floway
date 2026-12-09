@@ -123,6 +123,11 @@ export const resolveUsagePricing = (
     return staticResolution(pricingForChatGPTPublicModelId(model), 'upstream:chatgpt');
   case 'claude-code':
     return staticResolution(pricingForClaudeCodePublicModelId(model), 'upstream:claude-code');
+  case 'opencode':
+    // The OpenCode catalog carries pricing metadata, but the repricer works
+    // from stored usage identities rather than a live catalog; leave those
+    // rows unpriced instead of inventing a rate.
+    return staticResolution(null, 'upstream:opencode');
   case 'cmdcode':
     // The Command Code catalog carries no pricing metadata; usage repricing
     // stays unpriced rather than inventing a rate.

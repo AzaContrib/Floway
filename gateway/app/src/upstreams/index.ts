@@ -7,6 +7,7 @@ import { copilotControlPlaneRegistration } from '@floway-dev/upstream-copilot-co
 import { customControlPlaneRegistration } from '@floway-dev/upstream-custom-control-plane';
 import { kimiCodeControlPlaneRegistration } from '@floway-dev/upstream-kimi-code-control-plane';
 import { ollamaControlPlaneRegistration } from '@floway-dev/upstream-ollama-control-plane';
+import { opencodeControlPlaneRegistration } from '@floway-dev/upstream-opencode-control-plane';
 import { vertexControlPlaneRegistration } from '@floway-dev/upstream-vertex-control-plane';
 
 // Single composition manifest for every built-in upstream package. Adding a
@@ -24,6 +25,7 @@ export const BUILTIN_UPSTREAM_REGISTRATIONS = [
   kimiCodeControlPlaneRegistration,
   cmdcodeControlPlaneRegistration,
   ollamaControlPlaneRegistration,
+  opencodeControlPlaneRegistration,
 ] as const;
 
 for (const registration of BUILTIN_UPSTREAM_REGISTRATIONS) {

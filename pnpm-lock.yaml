@@ -326,6 +326,9 @@ importers:
       '@floway-dev/upstream-ollama-control-plane':
         specifier: workspace:*
         version: link:../../upstreams/ollama/control-plane
+      '@floway-dev/upstream-opencode-control-plane':
+        specifier: workspace:*
+        version: link:../../upstreams/opencode/control-plane
       '@floway-dev/upstream-vertex-control-plane':
         specifier: workspace:*
         version: link:../../upstreams/vertex/control-plane
@@ -2013,6 +2016,126 @@ importers:
         specifier: ^8.4.3
         version: 8.4.3(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.16)(yaml@2.9.1)
 
+  upstreams/opencode/control-plane:
+    dependencies:
+      '@floway-dev/gateway-repo':
+        specifier: workspace:*
+        version: link:../../../gateway/repo
+      '@floway-dev/gateway-runtime':
+        specifier: workspace:*
+        version: link:../../../gateway/runtime
+      '@floway-dev/http':
+        specifier: workspace:*
+        version: link:../../../libs/http
+      '@floway-dev/upstream':
+        specifier: workspace:*
+        version: link:../../core/runtime
+      '@floway-dev/upstream-control-plane':
+        specifier: workspace:*
+        version: link:../../core/control-plane
+      '@floway-dev/upstream-opencode':
+        specifier: workspace:*
+        version: link:../runtime
+      '@floway-dev/upstream-opencode-shared':
+        specifier: workspace:*
+        version: link:../shared
+      '@floway-dev/upstream-shared':
+        specifier: workspace:*
+        version: link:../../core/shared
+      hono:
+        specifier: ^5.0.3
+        version: 5.0.3
+      zod:
+        specifier: ^4.6.7
+        version: 4.6.7
+    devDependencies:
+      '@floway-dev/test-utils':
+        specifier: workspace:*
+        version: link:../../../libs/test-utils
+
+  upstreams/opencode/runtime:
+    dependencies:
+      '@floway-dev/http':
+        specifier: workspace:*
+        version: link:../../../libs/http
+      '@floway-dev/pipeline':
+        specifier: workspace:*
+        version: link:../../../libs/pipeline
+      '@floway-dev/pricing':
+        specifier: workspace:*
+        version: link:../../../libs/pricing
+      '@floway-dev/protocols':
+        specifier: workspace:*
+        version: link:../../../libs/protocols
+      '@floway-dev/upstream':
+        specifier: workspace:*
+        version: link:../../core/runtime
+      '@floway-dev/upstream-opencode-shared':
+        specifier: workspace:*
+        version: link:../shared
+      '@floway-dev/upstream-shared':
+        specifier: workspace:*
+        version: link:../../core/shared
+      '@noble/hashes':
+        specifier: ^2.5.0
+        version: 2.5.0
+    devDependencies:
+      '@floway-dev/test-utils':
+        specifier: workspace:*
+        version: link:../../../libs/test-utils
+
+  upstreams/opencode/shared:
+    dependencies:
+      '@floway-dev/upstream-shared':
+        specifier: workspace:*
+        version: link:../../core/shared
+
+  upstreams/opencode/web:
+    dependencies:
+      '@floway-dev/upstream-opencode-shared':
+        specifier: workspace:*
+        version: link:../shared
+      '@floway-dev/upstream-web':
+        specifier: workspace:*
+        version: link:../../core/web
+      '@floway-dev/web-i18n':
+        specifier: workspace:*
+        version: link:../../../web/i18n
+      '@floway-dev/web-lib':
+        specifier: workspace:*
+        version: link:../../../web/lib
+      '@floway-dev/web-ui':
+        specifier: workspace:*
+        version: link:../../../web/ui
+      '@floway-dev/web-winui':
+        specifier: workspace:*
+        version: link:../../../web/winui
+      react:
+        specifier: ^19.3.1
+        version: 19.3.1
+      react-hook-form:
+        specifier: ^7.93.0
+        version: 7.93.0(@types/react@19.3.3)(react@19.3.1)
+    devDependencies:
+      '@floway-dev/upstream-opencode-control-plane':
+        specifier: workspace:*
+        version: link:../control-plane
+      '@testing-library/react':
+        specifier: ^16.3.3
+        version: 16.3.3(@testing-library/dom@10.4.2)(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@types/react':
+        specifier: ^19.3.3
+        version: 19.3.3
+      happy-dom:
+        specifier: ~21.0.4
+        version: 21.0.4(patch_hash=133c4fab7543acd0892ba38e6adfdda44af0c85a750219360eb4fe27f3dc1a95)
+      hono:
+        specifier: ^5.0.3
+        version: 5.0.3
+      vite:
+        specifier: ^8.4.3
+        version: 8.4.3(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.16)(yaml@2.9.1)
+
   upstreams/vertex/control-plane:
     dependencies:
       '@floway-dev/upstream':
@@ -2152,6 +2275,9 @@ importers:
       '@floway-dev/upstream-ollama-web':
         specifier: workspace:*
         version: link:../../upstreams/ollama/web
+      '@floway-dev/upstream-opencode-web':
+        specifier: workspace:*
+        version: link:../../upstreams/opencode/web
       '@floway-dev/upstream-shared':
         specifier: workspace:*
         version: link:../../upstreams/core/shared
