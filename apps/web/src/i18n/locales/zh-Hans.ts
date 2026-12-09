@@ -66,6 +66,7 @@ const zhHansCN = {
       codex: 'Codex',
       'claude-code': 'Claude Code',
       ollama: 'Ollama',
+      cmdcode: 'Command Code',
     },
     dashboard: {
       title: 'Dashboard',
@@ -520,6 +521,7 @@ const zhHansCN = {
           codex: 'ChatGPT Plus、Pro 或 Team',
           'claude-code': 'Claude Pro、Max 或 Team 订阅',
           ollama: 'ollama.com 或自托管服务',
+          cmdcode: 'Command Code 订阅',
         },
         models: {
           count_other: '{{count, number}} 个模型',
@@ -1080,6 +1082,11 @@ const zhHansCN = {
             empty: '尚无余额观测。此上游服务的第一个请求会带来一份，也可以点击刷新立即获取。',
             backgroundFailed: '最近一次后台刷新失败：{{message}}',
           },
+        },
+        cmdcode: {
+          refreshQuota: '刷新配额',
+          zdr: '零数据保留（ZDR）',
+          zdrHint: '在生成请求中发送 X-Cmd-Zdr: 1。请仅对支持 ZDR 的模型启用。',
         },
         oauth: {
           'refresh': '刷新凭据',

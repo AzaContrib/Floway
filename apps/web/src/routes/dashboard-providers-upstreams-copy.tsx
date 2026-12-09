@@ -59,6 +59,8 @@ const copyableRecord = (source: UpstreamRecord, name: string, hue: number): Upst
     return { ...base, kind: 'codex', config: { accounts: [] }, state: { accounts: [] } };
   case 'claude-code':
     return { ...base, kind: 'claude-code', config: { accounts: [] }, state: { accounts: [] } };
+  case 'cmdcode':
+    return { ...base, kind: 'cmdcode', config: { ...source.config, apiKey: '' }, state: { account: null, quota: null } };
   }
 };
 

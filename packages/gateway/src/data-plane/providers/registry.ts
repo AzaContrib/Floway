@@ -4,6 +4,7 @@ import type { StoredUpstreamRecord } from '../../repo/types.ts';
 import type { FlagDefaults, Provider, ProviderModule, UpstreamProviderKind, UpstreamRecord } from '@floway-dev/provider';
 import { azureProviderModule } from '@floway-dev/provider-azure';
 import { claudeCodeProviderModule } from '@floway-dev/provider-claude-code';
+import { cmdcodeProviderModule } from '@floway-dev/provider-cmdcode';
 import { codexProviderModule } from '@floway-dev/provider-codex';
 import { copilotProviderModule } from '@floway-dev/provider-copilot';
 import { customProviderModule } from '@floway-dev/provider-custom';
@@ -16,6 +17,7 @@ const providersByKind: Record<UpstreamProviderKind, ProviderModule> = {
   codex: codexProviderModule,
   'claude-code': claudeCodeProviderModule,
   ollama: ollamaProviderModule,
+  cmdcode: cmdcodeProviderModule,
 };
 
 export type GatewayProvider = Provider & {

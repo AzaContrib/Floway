@@ -414,6 +414,7 @@ export const createUpstreamBody = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('copilot'), ...upstreamBaseFields, config: z.unknown(), state: z.unknown().optional() }),
   z.object({ kind: z.literal('codex'), ...upstreamBaseFields, config: z.unknown(), state: z.unknown().optional() }),
   z.object({ kind: z.literal('claude-code'), ...upstreamBaseFields, config: z.unknown(), state: z.unknown().optional() }),
+  z.object({ kind: z.literal('cmdcode'), ...upstreamBaseFields, config: z.unknown(), state: z.unknown().optional() }),
   z.object({ kind: z.literal('ollama'), ...upstreamBaseFields, config: ollamaConfigSchema }),
 ]);
 
@@ -427,7 +428,7 @@ export const createUpstreamBody = z.discriminatedUnion('kind', [
 // without this field the schema would silently strip it and the API would
 // look like it had accepted the change.
 export const updateUpstreamBody = z.object({
-  kind: z.enum(['custom', 'azure', 'copilot', 'codex', 'claude-code', 'ollama']).optional(),
+  kind: z.enum(['custom', 'azure', 'copilot', 'codex', 'claude-code', 'ollama', 'cmdcode']).optional(),
   name: z.string().min(1).optional(),
   enabled: z.boolean().optional(),
   usage_refresh_interval_minutes: z.number().int().nonnegative().optional(),
@@ -569,6 +570,27 @@ export const claudeCodeSetupTokenExchangeBody = z.object({
 });
 
 export const claudeCodeProbeBody = recordOnlyBody;
+
+// --- cmdcode OAuth (record-body contract) ---
+//
+// Command Code authorizes the CLI by redirecting the browser to
+// `<studio>/studio/auth/cli?callback=…&state=…&mode=redirect`; the studio then
+// redirects to `<callback>?apiKey=…&state=…`. There is no PKCE verifier: the
+// SPA mints and remembers only `state`, and the gateway parses the pasted
+// callback link locally (it never fetches it).
+
+export const cmdcodeOAuthAuthorizeUrlBody = z.object({
+  record: upstreamRecordEnvelope,
+  state: z.string().min(1),
+  callback_url: z.string().min(1).optional(),
+});
+
+export const cmdcodeOAuthExchangeBody = z.object({
+  record: upstreamRecordEnvelope,
+  callback_url: z.string().min(1),
+});
+
+export const cmdcodeProbeBody = recordOnlyBody;
 
 // The editor sends every discovery input, including model projection policy,
 // while direct preview callers can omit unrelated display metadata.

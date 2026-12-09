@@ -166,6 +166,9 @@ importers:
       '@floway-dev/provider-claude-code':
         specifier: workspace:*
         version: link:../../packages/provider-claude-code
+      '@floway-dev/provider-cmdcode':
+        specifier: workspace:*
+        version: link:../../packages/provider-cmdcode
       '@floway-dev/provider-codex':
         specifier: workspace:*
         version: link:../../packages/provider-codex
@@ -387,6 +390,9 @@ importers:
       '@floway-dev/provider-claude-code':
         specifier: workspace:*
         version: link:../provider-claude-code
+      '@floway-dev/provider-cmdcode':
+        specifier: workspace:*
+        version: link:../provider-cmdcode
       '@floway-dev/provider-codex':
         specifier: workspace:*
         version: link:../provider-codex
@@ -561,6 +567,19 @@ importers:
       uuid:
         specifier: ^14.0.1
         version: 14.0.1
+    devDependencies:
+      '@floway-dev/test-utils':
+        specifier: workspace:*
+        version: link:../test-utils
+
+  packages/provider-cmdcode:
+    dependencies:
+      '@floway-dev/protocols':
+        specifier: workspace:*
+        version: link:../protocols
+      '@floway-dev/provider':
+        specifier: workspace:*
+        version: link:../provider
     devDependencies:
       '@floway-dev/test-utils':
         specifier: workspace:*

@@ -68,6 +68,7 @@ const en = {
       codex: 'Codex',
       'claude-code': 'Claude Code',
       ollama: 'Ollama',
+      cmdcode: 'Command Code',
     },
     dashboard: {
       title: 'Dashboard',
@@ -545,6 +546,7 @@ const en = {
           codex: 'ChatGPT Plus, Pro, or Team',
           'claude-code': 'Claude Pro, Max, or Team subscription',
           ollama: 'ollama.com or self-hosted',
+          cmdcode: 'Command Code subscription',
         },
         models: {
           count_one: '{{count, number}} model',
@@ -1127,6 +1129,11 @@ const en = {
             empty: 'No usage observed yet. One arrives with the first request this upstream serves, or refresh to fetch one now.',
             backgroundFailed: 'The last background refresh failed: {{message}}',
           },
+        },
+        cmdcode: {
+          refreshQuota: 'Refresh quota',
+          zdr: 'Zero data retention (ZDR)',
+          zdrHint: 'Send X-Cmd-Zdr: 1 with generation requests. Use only with models that support ZDR.',
         },
         oauth: {
           refresh: 'Refresh credential',

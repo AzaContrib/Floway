@@ -75,6 +75,7 @@ const projectList = [
   './packages/provider/tsconfig.json',
   './packages/provider-azure/tsconfig.json',
   './packages/provider-claude-code/tsconfig.json',
+  './packages/provider-cmdcode/tsconfig.json',
   './packages/provider-codex/tsconfig.json',
   './packages/provider-copilot/tsconfig.json',
   './packages/provider-custom/tsconfig.json',

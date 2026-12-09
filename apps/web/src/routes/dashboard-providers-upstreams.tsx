@@ -812,5 +812,10 @@ const upstreamSummary = (record: ListedUpstreamRecord, t: TFunction): string => 
     if (!account) return t('dashboard.upstreams.summary.noAccount');
     return account.email ?? shortAccountId(account.accountUuid);
   }
+  case 'cmdcode': {
+    const account = record.state?.account;
+    const identity = account?.email ?? account?.name;
+    return identity ? [identity, account?.plan].filter(Boolean).join(' - ') : record.config.baseUrl;
+  }
   }
 };

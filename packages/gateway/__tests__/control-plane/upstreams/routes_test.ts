@@ -2739,7 +2739,7 @@ test('POST /api/upstreams/preview-models never writes the matching saved row', a
 
 test('GET /api/upstreams/blueprint round-trips a shape-complete blank for every kind', async () => {
   const { adminSession } = await setupAppTest();
-  const kinds: UpstreamProviderKind[] = ['copilot', 'custom', 'azure', 'codex', 'claude-code', 'ollama'];
+  const kinds: UpstreamProviderKind[] = ['copilot', 'custom', 'azure', 'codex', 'claude-code', 'ollama', 'cmdcode'];
   for (const kind of kinds) {
     const resp = await requestApp(`/api/upstreams/blueprint?kind=${kind}`, { headers: { 'x-floway-session': adminSession } });
     assertEquals(resp.status, 200);
@@ -2779,7 +2779,7 @@ test('GET /api/upstreams/blueprint serves the record a new upstream starts as wi
   // `flag_defaults` on the wire is the whole point of the blueprint;
   // assert it lands on every kind so the dashboard's "Inherit → on/off"
   // pill has data to render before Save.
-  for (const kind of ['copilot', 'custom', 'azure', 'codex', 'claude-code', 'ollama']) {
+  for (const kind of ['copilot', 'custom', 'azure', 'codex', 'claude-code', 'ollama', 'cmdcode']) {
     const preview = (await (await requestApp(`/api/upstreams/blueprint?kind=${kind}`, { headers: { 'x-floway-session': adminSession } })).json()) as JsonObject;
     assertEquals(typeof preview.flag_defaults['strip-billing-attribution'], 'boolean');
   }
@@ -3271,4 +3271,117 @@ test('manual Ollama usage refresh commits activity and current balance together'
     assertEquals(state.usageProbe.observation.data.balance.included.balance_usd, 42);
   });
   assertEquals(paths.toSorted(), ['/api/balance', '/api/me', '/api/usage']);
+});
+
+// --- POST /api/upstreams/cmdcode/* ---
+
+const CMDCODE_BASE = 'https://cmdcode.example.com';
+const cmdcodeConfig = { baseUrl: CMDCODE_BASE, apiKey: 'cc_key', zdr: false };
+const cmdcodeState = { account: null, quota: null };
+
+const cmdcodeCreateBody = (overrides: Record<string, unknown> = {}) => ({
+  kind: 'cmdcode',
+  name: 'Command Code test',
+  hue: 200,
+  config: cmdcodeConfig,
+  state: cmdcodeState,
+  flag_overrides: {},
+  proxy_fallback_list: MOCKED_FETCH_EGRESS,
+  ...overrides,
+});
+
+test('POST /api/upstreams defaults a blank cmdcode base URL to the Command Code origin', async () => {
+  const { repo, adminSession } = await setupAppTest();
+  await repo.upstreams.deleteAll();
+
+  const resp = await requestApp('/api/upstreams', authed(adminSession, cmdcodeCreateBody({
+    config: { baseUrl: '   ', apiKey: 'cc_key', zdr: true },
+  })));
+  assertEquals(resp.status, 201);
+  const created = await resp.json() as JsonObject;
+  assertEquals(created.config.baseUrl, 'https://api.commandcode.ai');
+  assertEquals(created.config.zdr, true);
+});
+
+test('POST /api/upstreams/cmdcode/oauth/authorize-url stamps the SPA state into the studio URL', async () => {
+  const { adminSession } = await setupAppTest();
+  const resp = await requestApp('/api/upstreams/cmdcode/oauth/authorize-url', authed(adminSession, {
+    record: blueprintEnvelope('cmdcode', { config: cmdcodeConfig }),
+    state: 'STATE_123',
+    callback_url: 'http://127.0.0.1:5959/callback',
+  }));
+  assertEquals(resp.status, 200);
+  const { authorize_url } = await resp.json() as { authorize_url: string };
+  const url = new URL(authorize_url);
+  assertEquals(url.origin + url.pathname, 'https://commandcode.ai/studio/auth/cli');
+  assertEquals(url.searchParams.get('state'), 'STATE_123');
+  assertEquals(url.searchParams.get('callback'), 'http://127.0.0.1:5959/callback');
+  assertEquals(url.searchParams.get('mode'), 'redirect');
+});
+
+test('POST /api/upstreams/cmdcode/oauth/exchange in create state returns a config+state patch from the callback link', async () => {
+  const { adminSession } = await setupAppTest();
+  await withMockedFetch(
+    async (request: Request) => {
+      assertEquals(request.headers.get('authorization'), 'Bearer cc_new');
+      const path = new URL(request.url).pathname;
+      if (path === '/v1/whoami') return jsonResponse({ org: { id: 'org_1' }, user: { name: 'Ada', email: 'ada@example.com' }, plan: 'individual-pro' });
+      if (path === '/v1/billing/credits') return jsonResponse({ credits: { monthlyCredits: 30, purchasedCredits: 0 } });
+      if (path === '/v1/billing/subscriptions') return jsonResponse({ data: { planId: 'individual-pro' } });
+      if (path === '/v1/usage/summary') return jsonResponse({ totalCredits: 4 });
+      throw new Error(`Unhandled fetch ${request.url}`);
+    },
+    async () => {
+      const resp = await requestApp('/api/upstreams/cmdcode/oauth/exchange', authed(adminSession, {
+        record: blueprintEnvelope('cmdcode', { config: cmdcodeConfig }),
+        callback_url: 'http://127.0.0.1:5959/callback?apiKey=cc_new&state=STATE_123',
+      }));
+      assertEquals(resp.status, 200);
+      const body = await resp.json() as JsonObject;
+      assertEquals(body.patch.config, { baseUrl: CMDCODE_BASE, apiKey: 'cc_new', zdr: false });
+      assertEquals(body.patch.state.account.email, 'ada@example.com');
+      assertEquals(body.patch.state.account.plan, 'individual-pro');
+      assertEquals(body.patch.state.quota.data.plan.planId, 'individual-pro');
+    },
+  );
+});
+
+test('POST /api/upstreams/cmdcode/probe refreshes and persists the account snapshot', async () => {
+  const { repo, adminSession } = await setupAppTest();
+  await repo.upstreams.deleteAll();
+
+  const created = await requestApp('/api/upstreams', authed(adminSession, cmdcodeCreateBody()));
+  assertEquals(created.status, 201);
+  const { id } = await created.json() as { id: string };
+
+  await withMockedFetch(
+    async (request: Request) => {
+      const path = new URL(request.url).pathname;
+      if (path === '/v1/whoami') return jsonResponse({ org: { id: 'org_1' }, user: { name: 'Ada', email: 'ada@example.com' }, plan: 'individual-pro' });
+      if (path === '/v1/billing/credits') return jsonResponse({ credits: { monthlyCredits: 30 } });
+      if (path === '/v1/billing/subscriptions') return jsonResponse({ data: { planId: 'individual-pro' } });
+      if (path === '/v1/usage/summary') return jsonResponse({ totalCredits: 4 });
+      throw new Error(`Unhandled fetch ${request.url}`);
+    },
+    async () => {
+      const resp = await requestApp('/api/upstreams/cmdcode/probe', authed(adminSession, {
+        record: envelopeFromRecord(await getRecord(repo, id)),
+      }));
+      assertEquals(resp.status, 200);
+      const body = await resp.json() as JsonObject;
+      assertEquals(body.patch.state.account.email, 'ada@example.com');
+    },
+  );
+
+  const stored = await repo.upstreams.getById(id);
+  assertEquals((stored?.state as JsonObject).account.email, 'ada@example.com');
+  assertEquals((stored?.state as JsonObject).quota.data.plan.planId, 'individual-pro');
+});
+
+test('POST /api/upstreams/cmdcode/probe rejects a non-cmdcode record', async () => {
+  const { adminSession } = await setupAppTest();
+  const resp = await requestApp('/api/upstreams/cmdcode/probe', authed(adminSession, {
+    record: blueprintEnvelope('custom'),
+  }));
+  assertEquals(resp.status, 400);
 });

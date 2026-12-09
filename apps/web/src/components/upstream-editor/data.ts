@@ -83,6 +83,7 @@ export const providerDefaultName: Record<UpstreamProviderKind, string> = {
   codex: 'ChatGPT Codex',
   'claude-code': 'Claude Code',
   ollama: 'Ollama',
+  cmdcode: 'Command Code',
 };
 
 // Proxy names are part of an upstream's readable configuration, so every
@@ -214,7 +215,7 @@ export const valuesFromRecord = (record: UpstreamRecord): UpstreamEditorValues =
         ],
         modelsFetch: withRegisteredKey('endpoint', structuredClone(record.config.modelsFetch)),
       }
-    : record.kind === 'azure' || record.kind === 'ollama'
+    : record.kind === 'azure' || record.kind === 'ollama' || record.kind === 'cmdcode'
       ? withApiKeyField(record.config)
       : structuredClone(record.config);
   const manualModels = manualModelsSupported(record) ? structuredClone(record.config.models) : [];
@@ -247,6 +248,7 @@ const configFromValues = (record: UpstreamRecord, values: UpstreamEditorValues):
     // leave the stored one in place through the patch merge.
     if (typeof config.apiKey === 'string') config.apiKey = config.apiKey.trim();
   }
+  if (record.kind === 'cmdcode' && typeof config.apiKey === 'string') config.apiKey = config.apiKey.trim();
   if (record.kind === 'custom') {
     const custom = config as Record<string, unknown>;
     if (custom.authStyle === 'none') delete custom.apiKey;
@@ -300,7 +302,7 @@ export const createBody = (record: UpstreamRecord, values: UpstreamEditorValues)
     proxy_fallback_list: values.proxyFallbackList,
     model_prefix: values.modelPrefix,
     config: configFromValues(record, values),
-    ...((record.kind === 'copilot' || record.kind === 'codex' || record.kind === 'claude-code')
+    ...((record.kind === 'copilot' || record.kind === 'codex' || record.kind === 'claude-code' || record.kind === 'cmdcode')
       ? { state: values.state }
       : {}),
   } as CreateUpstreamBody;
@@ -331,7 +333,7 @@ export const updateBody = (record: UpstreamRecord, values: UpstreamEditorValues,
     enabled_public_model_ids: values.enabledPublicModelIds,
     proxy_fallback_list: values.proxyFallbackList,
     model_prefix: values.modelPrefix,
-    ...(manualModelsSupported(record) ? { config: configFromValues(record, values) } : {}),
+    ...(manualModelsSupported(record) || record.kind === 'cmdcode' ? { config: configFromValues(record, values) } : {}),
   } as UpdateUpstreamBody;
 };
 

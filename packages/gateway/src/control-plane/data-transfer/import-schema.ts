@@ -20,6 +20,7 @@ import { BILLING_METRICS, canonicalizePricingSelector, type BillingMetric, parse
 import { ALL_PROVIDER_KINDS, normalizeModelPrefix, normalizeUpstreamHue, normalizeUpstreamMetricIdentity, parseFlagOverridesWire, parsePerformanceOperation, type ProxyFallbackEntry, type UpstreamProviderKind, type UpstreamRecord } from '@floway-dev/provider';
 import { assertAzureUpstreamRecord } from '@floway-dev/provider-azure';
 import { assertClaudeCodeUpstreamRecord, assertClaudeCodeUpstreamState } from '@floway-dev/provider-claude-code';
+import { assertCmdcodeUpstreamRecord, assertCmdcodeUpstreamState } from '@floway-dev/provider-cmdcode';
 import { assertCodexUpstreamRecord, assertCodexUpstreamState } from '@floway-dev/provider-codex';
 import { parseCopilotUpstreamConfig } from '@floway-dev/provider-copilot';
 import { assertCustomUpstreamRecord } from '@floway-dev/provider-custom';
@@ -126,6 +127,9 @@ const normalizeUpstreamConfig = (record: UpstreamRecord): unknown => {
   case 'claude-code':
     assertClaudeCodeUpstreamRecord(record);
     return record.config;
+  case 'cmdcode':
+    assertCmdcodeUpstreamRecord(record);
+    return record.config;
   case 'copilot': return parseCopilotUpstreamConfig(record.config, (field, expected) => new Error(`${field} must be ${expected}`));
   }
 };
@@ -134,10 +138,11 @@ const normalizeUpstreamConfig = (record: UpstreamRecord): unknown => {
 // cannot be re-derived, so it round-trips through their strict runtime
 // assertions. Every other provider owns no durable state or can re-mint it.
 const normalizeUpstreamState = (kind: UpstreamProviderKind, value: unknown): unknown => {
-  if (kind !== 'codex' && kind !== 'claude-code') return null;
+  if (kind !== 'codex' && kind !== 'claude-code' && kind !== 'cmdcode') return null;
   if (value === null || value === undefined) throw new Error(`${kind} upstream is missing state — re-export with current code`);
   if (kind === 'codex') assertCodexUpstreamState(value);
-  else assertClaudeCodeUpstreamState(value);
+  else if (kind === 'claude-code') assertClaudeCodeUpstreamState(value);
+  else assertCmdcodeUpstreamState(value);
   return value;
 };
 

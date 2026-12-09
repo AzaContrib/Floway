@@ -80,6 +80,7 @@ export function ProviderConfigSection({
   if (record.kind === 'azure') return <AzureConfig readOnly={readOnly} />;
   if (record.kind === 'ollama') return <OllamaConfig readOnly={readOnly} record={record} />;
   if (record.kind === 'copilot') return <CopilotConfig onPatch={onPatch} readOnly={readOnly} record={record} />;
+  if (record.kind === 'cmdcode') return <CmdcodeConfig onPatch={onPatch} readOnly={readOnly} record={record} />;
   return <OAuthConfig onPatch={onPatch} readOnly={readOnly} record={record} />;
 }
 
@@ -421,6 +422,87 @@ function CopilotConfig({ onPatch, readOnly, record }: {
   </div>;
 }
 
+function CmdcodeConfig({ onPatch, readOnly, record }: {
+  readOnly: boolean;
+  record: Extract<UpstreamRecord, { kind: 'cmdcode' }>;
+  onPatch: (patch: { config?: unknown; state?: unknown }, persisted?: boolean) => void;
+}) {
+  const { t } = useTranslation();
+  const { control } = useFormContext<ValuesForKind<'cmdcode'>>();
+  const values = useWatch<UpstreamEditorValues>() as UpstreamEditorValues;
+  const config = values.config as typeof record.config;
+  const hasAccount = (config.apiKey ?? '').trim() !== '';
+  const [visible, setVisible] = useState(false);
+  const [probing, setProbing] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const probeQuota = async () => {
+    setProbing(true); setError(null);
+    const result = await callApi(() => api.api.upstreams.cmdcode.probe.$post({
+      json: { record: previewRecord(record, values) },
+    }));
+    setProbing(false);
+    if (result.error) { setError(result.error.message); return; }
+    onPatch(result.data.patch, isPersisted(record));
+  };
+
+  const account = record.state.account;
+  return <div className="grid gap-4">
+    <Field label={t('dashboard.upstreamEditor.fields.baseUrl')}>
+      <Controller control={control} name="config.baseUrl" render={({ field }) => (
+        <Input
+          className="font-mono"
+          name={field.name}
+          onBlur={field.onBlur}
+          onChange={(_, data) => field.onChange(data.value)}
+          placeholder="https://api.commandcode.ai"
+          readOnly={readOnly}
+          ref={field.ref}
+          value={field.value}
+        />
+      )} />
+    </Field>
+    <Field label={t('dashboard.upstreamEditor.fields.apiKey')}>
+      <Controller control={control} name="config.apiKey" render={({ field }) => (
+        <SecretInput
+          revealed={visible}
+          value={field.value ?? ''}
+          onBlur={field.onBlur}
+          onChange={(_, data) => field.onChange(data.value)}
+          placeholder="sk-..."
+          readOnly={readOnly}
+          contentAfter={<TooltipIconButton
+            icon={visible ? <EyeOffRegular /> : <EyeRegular />}
+            label={visible ? t('dashboard.upstreamEditor.actions.hideSecret') : t('dashboard.upstreamEditor.actions.showSecret')}
+            onClick={() => setVisible(value => !value)}
+          />}
+        />
+      )} />
+    </Field>
+    <Controller control={control} name="config.zdr" render={({ field }) => (
+      <SwitchSetting
+        checked={field.value === true}
+        description={t('dashboard.upstreamEditor.cmdcode.zdrHint')}
+        disabled={readOnly}
+        label={t('dashboard.upstreamEditor.cmdcode.zdr')}
+        onChange={checked => field.onChange(checked)}
+      />
+    )} />
+    {hasAccount && account !== null && <AccountSummary
+      kind="cmdcode"
+      subtitle={[account.email, account.plan].filter((part): part is string => part !== null && part !== '').join(' - ')}
+      title={account.name ?? account.email ?? providerLabel('cmdcode')}
+    />}
+    {error && <OutcomeMessageBar onDismiss={() => setError(null)}>{error}</OutcomeMessageBar>}
+    {hasAccount && !readOnly && !isPersisted(record) && <ReadyToSaveHint kind="cmdcode" />}
+    {hasAccount && !readOnly && <div className="flex flex-wrap items-center gap-2">
+      {isPersisted(record) && <Button disabledFocusable={probing} icon={probing ? <Spinner size="tiny" /> : <ArrowClockwiseRegular />} onClick={() => void probeQuota()}>
+        {t('dashboard.upstreamEditor.cmdcode.refreshQuota')}
+      </Button>}
+    </div>}
+  </div>;
+}
+
 type OAuthKind = 'codex' | 'claude-code';
 function OAuthConfig({ onPatch, readOnly, record }: {
   readOnly: boolean;
@@ -432,6 +514,7 @@ function OAuthConfig({ onPatch, readOnly, record }: {
   const values = useWatch<UpstreamEditorValues>() as UpstreamEditorValues;
   const config = values.config as typeof record.config;
   const hasAccount = config.accounts.length > 0;
+  const [open, setOpen] = useState(!hasAccount);
   const [refreshing, setRefreshing] = useState(false);
 
   const refreshCredential = async () => {
@@ -445,7 +528,6 @@ function OAuthConfig({ onPatch, readOnly, record }: {
     if (result.error) { setError(result.error.message); return; }
     onPatch(result.data.patch, isPersisted(record));
   };
-  const [open, setOpen] = useState(!hasAccount);
   const [probing, setProbing] = useState(false);
 
   const probeQuota = async () => {
