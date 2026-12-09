@@ -67,6 +67,7 @@ const zhHansCN = {
       'claude-code': 'Claude Code',
       ollama: 'Ollama',
       cmdcode: 'Command Code',
+      opencode: 'OpenCode',
     },
     dashboard: {
       title: 'Dashboard',
@@ -522,6 +523,7 @@ const zhHansCN = {
           'claude-code': 'Claude Pro、Max 或 Team 订阅',
           ollama: 'ollama.com 或自托管服务',
           cmdcode: 'Command Code 订阅',
+          opencode: 'OpenCode Go 订阅',
         },
         models: {
           count_other: '{{count, number}} 个模型',
@@ -1087,6 +1089,14 @@ const zhHansCN = {
           refreshQuota: '刷新配额',
           zdr: '零数据保留（ZDR）',
           zdrHint: '在生成请求中发送 X-Cmd-Zdr: 1。请仅对支持 ZDR 的模型启用。',
+        },
+        opencode: {
+          refreshQuota: '刷新配额',
+          window: {
+            rolling: '滚动窗口',
+            weekly: '每周窗口',
+            monthly: '每月窗口',
+          },
         },
         oauth: {
           'refresh': '刷新凭据',

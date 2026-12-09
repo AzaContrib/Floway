@@ -25,6 +25,7 @@ import { assertCodexUpstreamRecord, assertCodexUpstreamState } from '@floway-dev
 import { parseCopilotUpstreamConfig } from '@floway-dev/provider-copilot';
 import { assertCustomUpstreamRecord } from '@floway-dev/provider-custom';
 import { assertOllamaUpstreamRecord } from '@floway-dev/provider-ollama';
+import { assertOpencodeUpstreamRecord, assertOpencodeUpstreamState } from '@floway-dev/provider-opencode';
 import { parseProxyUri } from '@floway-dev/proxy';
 
 export interface SerializedProxy {
@@ -130,6 +131,9 @@ const normalizeUpstreamConfig = (record: UpstreamRecord): unknown => {
   case 'cmdcode':
     assertCmdcodeUpstreamRecord(record);
     return record.config;
+  case 'opencode':
+    assertOpencodeUpstreamRecord(record);
+    return record.config;
   case 'copilot': return parseCopilotUpstreamConfig(record.config, (field, expected) => new Error(`${field} must be ${expected}`));
   }
 };
@@ -138,11 +142,12 @@ const normalizeUpstreamConfig = (record: UpstreamRecord): unknown => {
 // cannot be re-derived, so it round-trips through their strict runtime
 // assertions. Every other provider owns no durable state or can re-mint it.
 const normalizeUpstreamState = (kind: UpstreamProviderKind, value: unknown): unknown => {
-  if (kind !== 'codex' && kind !== 'claude-code' && kind !== 'cmdcode') return null;
+  if (kind !== 'codex' && kind !== 'claude-code' && kind !== 'cmdcode' && kind !== 'opencode') return null;
   if (value === null || value === undefined) throw new Error(`${kind} upstream is missing state — re-export with current code`);
   if (kind === 'codex') assertCodexUpstreamState(value);
   else if (kind === 'claude-code') assertClaudeCodeUpstreamState(value);
-  else assertCmdcodeUpstreamState(value);
+  else if (kind === 'cmdcode') assertCmdcodeUpstreamState(value);
+  else assertOpencodeUpstreamState(value);
   return value;
 };
 

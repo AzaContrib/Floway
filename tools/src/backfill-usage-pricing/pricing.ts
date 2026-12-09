@@ -111,6 +111,11 @@ export const resolveUsagePricing = (
     // The Command Code catalog carries no pricing metadata; usage repricing
     // stays unpriced rather than inventing a rate.
     return staticResolution(null, 'provider:cmdcode');
+  case 'opencode':
+    // The OpenCode catalog carries pricing metadata, but the repricer works
+    // from stored usage identities rather than a live catalog; leave those
+    // rows unpriced instead of inventing a rate.
+    return staticResolution(null, 'provider:opencode');
   default:
     provider satisfies never;
     throw new Error(`Unhandled provider: ${provider as string}`);

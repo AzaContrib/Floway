@@ -81,6 +81,7 @@ export function ProviderConfigSection({
   if (record.kind === 'ollama') return <OllamaConfig readOnly={readOnly} record={record} />;
   if (record.kind === 'copilot') return <CopilotConfig onPatch={onPatch} readOnly={readOnly} record={record} />;
   if (record.kind === 'cmdcode') return <CmdcodeConfig onPatch={onPatch} readOnly={readOnly} record={record} />;
+  if (record.kind === 'opencode') return <OpencodeConfig onPatch={onPatch} readOnly={readOnly} record={record} />;
   return <OAuthConfig onPatch={onPatch} readOnly={readOnly} record={record} />;
 }
 
@@ -419,6 +420,72 @@ function CopilotConfig({ onPatch, readOnly, record }: {
             <Spinner className="justify-self-start" label={t('dashboard.upstreamEditor.copilot.waiting')} labelPosition="after" size="tiny" />
           </>)}
         </>}
+  </div>;
+}
+
+function OpencodeConfig({ onPatch, readOnly, record }: {
+  readOnly: boolean;
+  record: Extract<UpstreamRecord, { kind: 'opencode' }>;
+  onPatch: (patch: { config?: unknown; state?: unknown }, persisted?: boolean) => void;
+}) {
+  const { t } = useTranslation();
+  const { control } = useFormContext<ValuesForKind<'opencode'>>();
+  const values = useWatch<UpstreamEditorValues>() as UpstreamEditorValues;
+  const config = values.config as typeof record.config;
+  const hasKey = (config.apiKey ?? '').trim() !== '';
+  const [visible, setVisible] = useState(false);
+  const [probing, setProbing] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const probeQuota = async () => {
+    setProbing(true); setError(null);
+    const result = await callApi(() => api.api.upstreams.opencode.probe.$post({
+      json: { record: previewRecord(record, values) },
+    }));
+    setProbing(false);
+    if (result.error) { setError(result.error.message); return; }
+    onPatch(result.data.patch, isPersisted(record));
+  };
+
+  return <div className="grid gap-4">
+    <Field label={t('dashboard.upstreamEditor.fields.baseUrl')}>
+      <Controller control={control} name="config.baseUrl" render={({ field }) => (
+        <Input
+          className="font-mono"
+          name={field.name}
+          onBlur={field.onBlur}
+          onChange={(_, data) => field.onChange(data.value)}
+          placeholder="https://opencode.ai/zen/go"
+          readOnly={readOnly}
+          ref={field.ref}
+          value={field.value}
+        />
+      )} />
+    </Field>
+    <Field label={t('dashboard.upstreamEditor.fields.apiKey')}>
+      <Controller control={control} name="config.apiKey" render={({ field }) => (
+        <SecretInput
+          revealed={visible}
+          value={field.value ?? ''}
+          onBlur={field.onBlur}
+          onChange={(_, data) => field.onChange(data.value)}
+          placeholder="oc_sk_..."
+          readOnly={readOnly}
+          contentAfter={<TooltipIconButton
+            icon={visible ? <EyeOffRegular /> : <EyeRegular />}
+            label={visible ? t('dashboard.upstreamEditor.actions.hideSecret') : t('dashboard.upstreamEditor.actions.showSecret')}
+            onClick={() => setVisible(value => !value)}
+          />}
+        />
+      )} />
+    </Field>
+    {error && <OutcomeMessageBar onDismiss={() => setError(null)}>{error}</OutcomeMessageBar>}
+    {hasKey && !readOnly && !isPersisted(record) && <ReadyToSaveHint kind="opencode" />}
+    {hasKey && !readOnly && isPersisted(record) && <div className="flex flex-wrap items-center gap-2">
+      <Button disabledFocusable={probing} icon={probing ? <Spinner size="tiny" /> : <ArrowClockwiseRegular />} onClick={() => void probeQuota()}>
+        {t('dashboard.upstreamEditor.opencode.refreshQuota')}
+      </Button>
+    </div>}
   </div>;
 }
 

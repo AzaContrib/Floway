@@ -69,6 +69,7 @@ const en = {
       'claude-code': 'Claude Code',
       ollama: 'Ollama',
       cmdcode: 'Command Code',
+      opencode: 'OpenCode',
     },
     dashboard: {
       title: 'Dashboard',
@@ -547,6 +548,7 @@ const en = {
           'claude-code': 'Claude Pro, Max, or Team subscription',
           ollama: 'ollama.com or self-hosted',
           cmdcode: 'Command Code subscription',
+          opencode: 'OpenCode Go subscription',
         },
         models: {
           count_one: '{{count, number}} model',
@@ -1134,6 +1136,14 @@ const en = {
           refreshQuota: 'Refresh quota',
           zdr: 'Zero data retention (ZDR)',
           zdrHint: 'Send X-Cmd-Zdr: 1 with generation requests. Use only with models that support ZDR.',
+        },
+        opencode: {
+          refreshQuota: 'Refresh quota',
+          window: {
+            rolling: 'Rolling window',
+            weekly: 'Weekly window',
+            monthly: 'Monthly window',
+          },
         },
         oauth: {
           refresh: 'Refresh credential',

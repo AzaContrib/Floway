@@ -104,6 +104,7 @@ export function UpstreamEditorPage({ data }: { data: UpstreamEditorLoaderData })
     if (record.kind === 'copilot' && !values.config.githubToken) ctx.addIssue({ code: 'custom', message: 'dashboard.upstreamEditor.validation.copilot', path: ['config'] });
     if ((record.kind === 'codex' || record.kind === 'claude-code') && values.config.accounts.length === 0) ctx.addIssue({ code: 'custom', message: 'dashboard.upstreamEditor.validation.credential', path: ['config'] });
     if (record.kind === 'cmdcode' && ((values.config as Extract<UpstreamRecord, { kind: 'cmdcode' }>['config']).apiKey ?? '').trim() === '') ctx.addIssue({ code: 'custom', message: 'dashboard.upstreamEditor.validation.credential', path: ['config'] });
+    if (record.kind === 'opencode' && ((values.config as Extract<UpstreamRecord, { kind: 'opencode' }>['config']).apiKey ?? '').trim() === '') ctx.addIssue({ code: 'custom', message: 'dashboard.upstreamEditor.validation.credential', path: ['config'] });
   }), [data.mode, record.kind]);
   const form = useForm<UpstreamEditorValues>({
     defaultValues: initialValues,

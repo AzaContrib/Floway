@@ -8,6 +8,7 @@ import cmdcodeIconUrl from '../../assets/cmdcode.svg?no-inline';
 import githubCopilotIconUrl from '../../assets/githubcopilot.svg?no-inline';
 import ollamaIconUrl from '../../assets/ollama.svg?no-inline';
 import openaiIconUrl from '../../assets/openai.svg?no-inline';
+import opencodeIconUrl from '../../assets/opencode.svg?no-inline';
 import { fluentComponents } from '../../fluent';
 import { useTranslation } from '../../i18n/translation';
 import { hueBadgeTone } from '../../lib/hue';
@@ -28,6 +29,7 @@ const providerLabels: Record<UpstreamProviderKind, string> = {
   'claude-code': 'Claude Code',
   ollama: 'Ollama',
   cmdcode: 'Command Code',
+  opencode: 'OpenCode',
 };
 
 const useStyles = makeStyles({
@@ -119,6 +121,7 @@ const providerIconUrls: Record<Exclude<UpstreamProviderKind, 'custom'>, string> 
   'claude-code': claudeIconUrl,
   ollama: ollamaIconUrl,
   cmdcode: cmdcodeIconUrl,
+  opencode: opencodeIconUrl,
 };
 
 // The source SVGs share a 24×24 viewBox but not optical weight; these scales
@@ -130,6 +133,7 @@ const providerIconMaskSizes: Record<Exclude<UpstreamProviderKind, 'custom'>, str
   'claude-code': '80% 80%',
   ollama: '86% 86%',
   cmdcode: '86% 86%',
+  opencode: '86% 86%',
 };
 
 export function ProviderIcon({

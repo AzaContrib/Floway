@@ -12,6 +12,7 @@ import { assertCodexUpstreamRecord, assertCodexUpstreamState } from '@floway-dev
 import { assertCopilotUpstreamRecord, assertCopilotUpstreamState } from '@floway-dev/provider-copilot';
 import { assertCustomUpstreamRecord } from '@floway-dev/provider-custom';
 import { assertOllamaUpstreamRecord, readOllamaUpstreamState } from '@floway-dev/provider-ollama';
+import { assertOpencodeUpstreamRecord, assertOpencodeUpstreamState, EMPTY_OPENCODE_STATE, OPENCODE_DEFAULT_BASE_URL } from '@floway-dev/provider-opencode';
 
 export type { FullSerializedUpstreamRecord } from './types.ts';
 
@@ -160,6 +161,16 @@ export const upstreamRecordToJson = (upstream: UpstreamRecord): RedactedSerializ
       state: clone(upstream.state),
     };
   }
+  case 'opencode': {
+    const { config } = assertOpencodeUpstreamRecord(upstream);
+    assertOpencodeUpstreamState(upstream.state);
+    return {
+      ...base,
+      kind: 'opencode',
+      config: { baseUrl: config.baseUrl, apiKeySet: hasSecret(config.apiKey) },
+      state: clone(upstream.state),
+    };
+  }
   }
 };
 
@@ -197,6 +208,11 @@ export const upstreamRecordToFullJson = (upstream: UpstreamRecord): FullSerializ
     const record = assertCmdcodeUpstreamRecord(upstream);
     assertCmdcodeUpstreamState(upstream.state);
     return { ...base, kind: 'cmdcode', config: clone(record.config), state: clone(upstream.state) };
+  }
+  case 'opencode': {
+    const record = assertOpencodeUpstreamRecord(upstream);
+    assertOpencodeUpstreamState(upstream.state);
+    return { ...base, kind: 'opencode', config: clone(record.config), state: clone(upstream.state) };
   }
   }
 };
@@ -239,5 +255,7 @@ export const blueprintUpstreamRecord = (kind: UpstreamProviderKind): BlueprintSe
     return { ...base, kind, config: { baseUrl: '', apiKey: '', cloudUsage: false, models: [] }, state: null };
   case 'cmdcode':
     return { ...base, kind, config: { baseUrl: CMDCODE_DEFAULT_BASE_URL, apiKey: '', zdr: false }, state: EMPTY_CMDCODE_STATE };
+  case 'opencode':
+    return { ...base, kind, config: { baseUrl: OPENCODE_DEFAULT_BASE_URL, apiKey: '' }, state: EMPTY_OPENCODE_STATE };
   }
 };

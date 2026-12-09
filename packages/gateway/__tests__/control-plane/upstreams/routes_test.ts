@@ -2739,7 +2739,7 @@ test('POST /api/upstreams/preview-models never writes the matching saved row', a
 
 test('GET /api/upstreams/blueprint round-trips a shape-complete blank for every kind', async () => {
   const { adminSession } = await setupAppTest();
-  const kinds: UpstreamProviderKind[] = ['copilot', 'custom', 'azure', 'codex', 'claude-code', 'ollama', 'cmdcode'];
+  const kinds: UpstreamProviderKind[] = ['copilot', 'custom', 'azure', 'codex', 'claude-code', 'ollama', 'cmdcode', 'opencode'];
   for (const kind of kinds) {
     const resp = await requestApp(`/api/upstreams/blueprint?kind=${kind}`, { headers: { 'x-floway-session': adminSession } });
     assertEquals(resp.status, 200);
@@ -2779,7 +2779,7 @@ test('GET /api/upstreams/blueprint serves the record a new upstream starts as wi
   // `flag_defaults` on the wire is the whole point of the blueprint;
   // assert it lands on every kind so the dashboard's "Inherit → on/off"
   // pill has data to render before Save.
-  for (const kind of ['copilot', 'custom', 'azure', 'codex', 'claude-code', 'ollama', 'cmdcode']) {
+  for (const kind of ['copilot', 'custom', 'azure', 'codex', 'claude-code', 'ollama', 'cmdcode', 'opencode']) {
     const preview = (await (await requestApp(`/api/upstreams/blueprint?kind=${kind}`, { headers: { 'x-floway-session': adminSession } })).json()) as JsonObject;
     assertEquals(typeof preview.flag_defaults['strip-billing-attribution'], 'boolean');
   }
@@ -3381,6 +3381,81 @@ test('POST /api/upstreams/cmdcode/probe refreshes and persists the account snaps
 test('POST /api/upstreams/cmdcode/probe rejects a non-cmdcode record', async () => {
   const { adminSession } = await setupAppTest();
   const resp = await requestApp('/api/upstreams/cmdcode/probe', authed(adminSession, {
+    record: blueprintEnvelope('custom'),
+  }));
+  assertEquals(resp.status, 400);
+});
+
+// --- /api/upstreams/opencode/* ---
+
+const OPENCODE_BASE = 'https://opencode.example.com';
+const opencodeConfig = { baseUrl: OPENCODE_BASE, apiKey: 'oc_sk_test' };
+const opencodeState = { quota: null };
+const opencodeUsage = {
+  usage: {
+    rolling: { status: 'ok', percent: 1, resetsAt: '2026-12-09T12:13:43.000Z' },
+    weekly: { status: 'ok', percent: 2, resetsAt: '2026-12-14T00:00:00.000Z' },
+    monthly: { status: 'ok', percent: 0, resetsAt: '2027-01-09T00:00:18.000Z' },
+  },
+};
+
+const opencodeCreateBody = (overrides: Record<string, unknown> = {}) => ({
+  kind: 'opencode',
+  name: 'OpenCode test',
+  hue: 190,
+  config: opencodeConfig,
+  state: opencodeState,
+  flag_overrides: {},
+  proxy_fallback_list: MOCKED_FETCH_EGRESS,
+  ...overrides,
+});
+
+test('POST /api/upstreams defaults a blank opencode base URL to the Go origin', async () => {
+  const { repo, adminSession } = await setupAppTest();
+  await repo.upstreams.deleteAll();
+
+  const resp = await requestApp('/api/upstreams', authed(adminSession, opencodeCreateBody({
+    config: { baseUrl: '   ', apiKey: 'oc_sk_test' },
+  })));
+  assertEquals(resp.status, 201);
+  const created = await resp.json() as JsonObject;
+  assertEquals(created.config.baseUrl, 'https://opencode.ai/zen/go');
+  assertEquals(created.config.apiKey, undefined);
+  assertEquals(created.config.apiKeySet, true);
+});
+
+test('POST /api/upstreams/opencode/probe refreshes and persists the quota snapshot', async () => {
+  const { repo, adminSession } = await setupAppTest();
+  await repo.upstreams.deleteAll();
+
+  const created = await requestApp('/api/upstreams', authed(adminSession, opencodeCreateBody()));
+  assertEquals(created.status, 201);
+  const { id } = await created.json() as { id: string };
+
+  await withMockedFetch(
+    async (request: Request) => {
+      assertEquals(request.url, `${OPENCODE_BASE}/v1/usage`);
+      assertEquals(request.headers.get('authorization'), 'Bearer oc_sk_test');
+      assertEquals(request.headers.get('user-agent'), 'opencode/latest/2.1.1/cli');
+      return jsonResponse(opencodeUsage);
+    },
+    async () => {
+      const resp = await requestApp('/api/upstreams/opencode/probe', authed(adminSession, {
+        record: envelopeFromRecord(await getRecord(repo, id)),
+      }));
+      assertEquals(resp.status, 200);
+      const body = await resp.json() as JsonObject;
+      assertEquals(body.patch.state.quota.data.rolling.usedPercent, 1);
+    },
+  );
+
+  const stored = await repo.upstreams.getById(id);
+  assertEquals((stored?.state as JsonObject).quota.data.weekly.remainingPercent, 98);
+});
+
+test('POST /api/upstreams/opencode/probe rejects a non-opencode record', async () => {
+  const { adminSession } = await setupAppTest();
+  const resp = await requestApp('/api/upstreams/opencode/probe', authed(adminSession, {
     record: blueprintEnvelope('custom'),
   }));
   assertEquals(resp.status, 400);

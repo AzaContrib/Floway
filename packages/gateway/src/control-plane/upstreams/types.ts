@@ -53,6 +53,14 @@ import type {
   OllamaUpstreamConfig as StoredOllamaUpstreamConfig,
   OllamaUpstreamState as StoredOllamaUpstreamState,
 } from '@floway-dev/provider-ollama';
+import type {
+  OpencodeQuotaEntry,
+  OpencodeQuotaSnapshot,
+  OpencodeQuotaStatus,
+  OpencodeQuotaWindow,
+  OpencodeUpstreamConfig as StoredOpencodeUpstreamConfig,
+  OpencodeUpstreamState as StoredOpencodeUpstreamState,
+} from '@floway-dev/provider-opencode';
 
 export type { ClaudeCodeQuotaWindow, CodexQuotaSnapshot, CodexQuotaSnapshotMap, CodexRateLimitResetCredit, CodexRateLimitResetCredits, CustomModelsFetch, ProxyFallbackEntry };
 export type { ProviderModelsFailureResponse } from '@floway-dev/provider';
@@ -107,6 +115,19 @@ export type CmdcodeUpstreamConfig = Omit<StoredCmdcodeUpstreamConfig, 'apiKey'> 
 };
 
 export type CmdcodeUpstreamState = StoredCmdcodeUpstreamState;
+
+export type OpencodeUpstreamConfig = Omit<StoredOpencodeUpstreamConfig, 'apiKey'> & {
+  apiKey?: string;
+  apiKeySet?: boolean;
+};
+
+export type OpencodeUpstreamState = StoredOpencodeUpstreamState;
+export type {
+  OpencodeQuotaEntry,
+  OpencodeQuotaSnapshot,
+  OpencodeQuotaStatus,
+  OpencodeQuotaWindow,
+};
 export type {
   CmdcodeAccountEntry,
   CmdcodeQuotaEntry,
@@ -178,6 +199,7 @@ type RedactedAzureConfig = Omit<StoredAzureUpstreamConfig, 'apiKey'> & { apiKeyS
 type RedactedCopilotConfig = Omit<StoredCopilotUpstreamConfig, 'githubToken'> & { githubTokenSet: boolean };
 type RedactedOllamaConfig = Omit<StoredOllamaUpstreamConfig, 'apiKey'> & { apiKeySet: boolean };
 type RedactedCmdcodeConfig = Omit<StoredCmdcodeUpstreamConfig, 'apiKey'> & { apiKeySet: boolean };
+type RedactedOpencodeConfig = Omit<StoredOpencodeUpstreamConfig, 'apiKey'> & { apiKeySet: boolean };
 
 type RedactedCodexCredential = Pick<
   CodexAccountCredential,
@@ -201,7 +223,8 @@ export type RedactedSerializedUpstreamRecord =
   | (SerializedUpstreamRecordBase & { kind: 'codex'; config: StoredCodexUpstreamConfig; state: { accounts: RedactedCodexCredential[] } })
   | (SerializedUpstreamRecordBase & { kind: 'claude-code'; config: StoredClaudeCodeUpstreamConfig; state: { accounts: RedactedClaudeCodeCredential[] } })
   | (SerializedUpstreamRecordBase & { kind: 'ollama'; config: RedactedOllamaConfig; state: StoredOllamaUpstreamState | null })
-  | (SerializedUpstreamRecordBase & { kind: 'cmdcode'; config: RedactedCmdcodeConfig; state: StoredCmdcodeUpstreamState });
+  | (SerializedUpstreamRecordBase & { kind: 'cmdcode'; config: RedactedCmdcodeConfig; state: StoredCmdcodeUpstreamState })
+  | (SerializedUpstreamRecordBase & { kind: 'opencode'; config: RedactedOpencodeConfig; state: StoredOpencodeUpstreamState });
 
 export type FullSerializedUpstreamRecord =
   | (SerializedUpstreamRecordBase & { kind: 'custom'; config: StoredCustomUpstreamConfig; state: null })
@@ -210,7 +233,8 @@ export type FullSerializedUpstreamRecord =
   | (SerializedUpstreamRecordBase & { kind: 'codex'; config: StoredCodexUpstreamConfig; state: StoredCodexUpstreamState })
   | (SerializedUpstreamRecordBase & { kind: 'claude-code'; config: StoredClaudeCodeUpstreamConfig; state: StoredClaudeCodeUpstreamState })
   | (SerializedUpstreamRecordBase & { kind: 'ollama'; config: StoredOllamaUpstreamConfig; state: StoredOllamaUpstreamState | null })
-  | (SerializedUpstreamRecordBase & { kind: 'cmdcode'; config: StoredCmdcodeUpstreamConfig; state: StoredCmdcodeUpstreamState });
+  | (SerializedUpstreamRecordBase & { kind: 'cmdcode'; config: StoredCmdcodeUpstreamConfig; state: StoredCmdcodeUpstreamState })
+  | (SerializedUpstreamRecordBase & { kind: 'opencode'; config: StoredOpencodeUpstreamConfig; state: StoredOpencodeUpstreamState });
 
 // A blueprint is an unsaved upstream, so it carries no hue: the dashboard
 // picks one distinct from the hues already in use and sends it on create.
@@ -223,7 +247,8 @@ export type BlueprintSerializedUpstreamRecord =
   | (BlueprintUpstreamRecordBase & { kind: 'codex'; config: { accounts: CodexAccountIdentity[] }; state: { accounts: CodexAccountCredential[] } })
   | (BlueprintUpstreamRecordBase & { kind: 'claude-code'; config: { accounts: ClaudeCodeAccountIdentity[] }; state: { accounts: ClaudeCodeAccountCredential[] } })
   | (BlueprintUpstreamRecordBase & { kind: 'ollama'; config: StoredOllamaUpstreamConfig; state: null })
-  | (BlueprintUpstreamRecordBase & { kind: 'cmdcode'; config: { baseUrl: string; apiKey: string; zdr: boolean }; state: StoredCmdcodeUpstreamState });
+  | (BlueprintUpstreamRecordBase & { kind: 'cmdcode'; config: { baseUrl: string; apiKey: string; zdr: boolean }; state: StoredCmdcodeUpstreamState })
+  | (BlueprintUpstreamRecordBase & { kind: 'opencode'; config: { baseUrl: string; apiKey: string }; state: StoredOpencodeUpstreamState });
 
 export interface ModelsCacheStatus {
   fetchedAt: number | null;
@@ -252,7 +277,8 @@ export type UpstreamRecord =
   | (DashboardUpstreamRecordBase & { kind: 'codex'; config: CodexUpstreamConfig; state: CodexUpstreamState; codex_quota?: CodexQuotaSnapshotMap | null })
   | (DashboardUpstreamRecordBase & { kind: 'claude-code'; config: ClaudeCodeUpstreamConfig; state: ClaudeCodeUpstreamState })
   | (DashboardUpstreamRecordBase & { kind: 'ollama'; config: OllamaUpstreamConfig; state: StoredOllamaUpstreamState | null })
-  | (DashboardUpstreamRecordBase & { kind: 'cmdcode'; config: CmdcodeUpstreamConfig; state: CmdcodeUpstreamState });
+  | (DashboardUpstreamRecordBase & { kind: 'cmdcode'; config: CmdcodeUpstreamConfig; state: CmdcodeUpstreamState })
+  | (DashboardUpstreamRecordBase & { kind: 'opencode'; config: OpencodeUpstreamConfig; state: OpencodeUpstreamState });
 
 export interface ListedUpstreamModel extends UpstreamModelConfig {
   upstreamModelId: string;

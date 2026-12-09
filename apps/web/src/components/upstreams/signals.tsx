@@ -11,6 +11,7 @@ import { copilotQuota, copilotQuotaName, readBuckets } from './copilot-quota';
 import { planLabel as copilotPlanLabel } from './copilot-seat';
 import { planLabel as ollamaPlanLabel } from './ollama-account';
 import { activityCostHint, activityCostText, includedCreditsHint, includedCreditsUsed, readWindows } from './ollama-usage';
+import { quotaSignals as opencodeQuotaSignals } from './opencode-account';
 import { providerLabel } from './provider-badge';
 import { quotaRingTone, WALL_CLOCK_REFRESH_MS, windowLengthLabel } from './subscription-quota';
 import type { UpstreamRecord } from '../../api/types';
@@ -257,6 +258,7 @@ const upstreamSignals = (record: UpstreamRecord, t: TFunction, locale: string, n
   case 'claude-code': return claudeCodeSignals(record, t, locale, now, quotaDisplay);
   case 'ollama': return ollamaSignals(record, t, locale, quotaDisplay);
   case 'cmdcode': return cmdcodeQuotaSignals(record, t, locale, quotaDisplay);
+  case 'opencode': return opencodeQuotaSignals(record, t, locale, quotaDisplay);
   }
 };
 
@@ -274,6 +276,7 @@ const upstreamPlan = (record: UpstreamRecord): string | null => {
   case 'codex': return codexPlanLabel(record.config.accounts[0]);
   case 'claude-code': return claudeCodePlanLabel(record.config.accounts[0]);
   case 'cmdcode': return cmdcodePlanLabel(record);
+  case 'opencode': return null;
   }
 };
 

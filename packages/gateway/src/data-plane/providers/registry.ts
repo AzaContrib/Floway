@@ -9,6 +9,7 @@ import { codexProviderModule } from '@floway-dev/provider-codex';
 import { copilotProviderModule } from '@floway-dev/provider-copilot';
 import { customProviderModule } from '@floway-dev/provider-custom';
 import { ollamaProviderModule } from '@floway-dev/provider-ollama';
+import { opencodeProviderModule } from '@floway-dev/provider-opencode';
 
 const providersByKind: Record<UpstreamProviderKind, ProviderModule> = {
   copilot: copilotProviderModule,
@@ -18,6 +19,7 @@ const providersByKind: Record<UpstreamProviderKind, ProviderModule> = {
   'claude-code': claudeCodeProviderModule,
   ollama: ollamaProviderModule,
   cmdcode: cmdcodeProviderModule,
+  opencode: opencodeProviderModule,
 };
 
 export type GatewayProvider = Provider & {

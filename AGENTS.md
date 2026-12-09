@@ -67,6 +67,7 @@
 | Package | `packages/provider-azure` | Integrates Azure OpenAI. |
 | Package | `packages/provider-claude-code` | Integrates Claude Code subscriptions. |
 | Package | `packages/provider-cmdcode` | Integrates Command Code subscriptions. |
+| Package | `packages/provider-opencode` | Integrates OpenCode subscriptions. |
 | Package | `packages/provider-codex` | Integrates OpenAI Codex subscriptions. |
 | Package | `packages/provider-copilot` | Integrates GitHub Copilot subscriptions. |
 | Package | `packages/provider-custom` | Integrates OpenAI-compatible providers. |

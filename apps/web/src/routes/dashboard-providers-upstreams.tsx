@@ -817,5 +817,6 @@ const upstreamSummary = (record: ListedUpstreamRecord, t: TFunction): string => 
     const identity = account?.email ?? account?.name;
     return identity ? [identity, account?.plan].filter(Boolean).join(' - ') : record.config.baseUrl;
   }
+  case 'opencode': return record.config.baseUrl;
   }
 };
