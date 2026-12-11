@@ -120,6 +120,31 @@ const refreshCmdcodeAccount = async (record: UpstreamRecord, config: CmdcodeUpst
   return entry;
 };
 
+// Command Code has no quota header on /v1/generate: the windows only exist on
+// the billing endpoints. The reference gateway polls them every five minutes,
+// so a served request arms a throttled background refresh when the snapshot is
+// older than that. A failed attempt backs off for a minute instead of retrying
+// on every request.
+export const CMDCODE_QUOTA_PROBE_MIN_INTERVAL_MS = 5 * 60_000;
+const CMDCODE_QUOTA_PROBE_FAILURE_BACKOFF_MS = 60_000;
+const quotaProbeAttempts = new Map<string, number>();
+
+const scheduleCmdcodeQuotaProbe = (
+  record: UpstreamRecord,
+  config: CmdcodeUpstreamConfig,
+  state: CmdcodeUpstreamState,
+  fetcher: Fetcher,
+  waitUntil: (promise: Promise<unknown>) => void,
+): void => {
+  const now = Date.now();
+  if (state.quota !== null && now - state.quota.fetchedAt < CMDCODE_QUOTA_PROBE_MIN_INTERVAL_MS) return;
+  if (now - (quotaProbeAttempts.get(record.id) ?? 0) < CMDCODE_QUOTA_PROBE_FAILURE_BACKOFF_MS) return;
+  quotaProbeAttempts.set(record.id, now);
+  waitUntil(refreshCmdcodeAccount(record, config, fetcher).catch(error => {
+    console.warn(`Failed to refresh Command Code quota for ${record.id}:`, error);
+  }));
+};
+
 export const runCmdcodeScheduledTask = async (record: UpstreamRecord, options: ProviderScheduledOptions): Promise<void> => {
   const config = assertCmdcodeUpstreamRecord(record).config;
   const state = readCmdcodeUpstreamState(record.state);
@@ -153,7 +178,9 @@ export const createCmdcodeProvider = (record: UpstreamRecord): Provider => {
     callAnthropicMessages: async (model, body, signal, opts): Promise<ProviderStreamResult<AnthropicMessagesStreamEventEx>> => {
       const upstreamModelId = typeof model.providerData === 'string' ? model.providerData : model.id;
       const now = Date.now();
-      const blocked = quotaBlocked(readCmdcodeUpstreamState(record.state), now);
+      const state = readCmdcodeUpstreamState(record.state);
+      scheduleCmdcodeQuotaProbe(record, config, state, opts.fetcher, opts.waitUntil);
+      const blocked = quotaBlocked(state, now);
       if (blocked !== null) {
         return { ok: false, modelKey: model.id, response: syntheticRateLimit(blocked.reason, blocked.resetAt, now) };
       }

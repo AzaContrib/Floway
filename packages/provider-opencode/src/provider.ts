@@ -87,6 +87,29 @@ const refreshQuota = async (record: UpstreamRecord, config: OpencodeUpstreamConf
   await persistQuota(record.id, entry);
 };
 
+// /v1/chat/completions carries no quota header; the windows live on
+// /v1/usage. A served request arms a throttled background refresh when the
+// snapshot is older than the reference gateway's one-minute cache.
+export const OPENCODE_QUOTA_PROBE_MIN_INTERVAL_MS = 60_000;
+const OPENCODE_QUOTA_PROBE_FAILURE_BACKOFF_MS = 60_000;
+const quotaProbeAttempts = new Map<string, number>();
+
+const scheduleOpencodeQuotaProbe = (
+  record: UpstreamRecord,
+  config: OpencodeUpstreamConfig,
+  state: OpencodeUpstreamState,
+  fetcher: Fetcher,
+  waitUntil: (promise: Promise<unknown>) => void,
+): void => {
+  const now = Date.now();
+  if (state.quota !== null && now - state.quota.fetchedAt < OPENCODE_QUOTA_PROBE_MIN_INTERVAL_MS) return;
+  if (now - (quotaProbeAttempts.get(record.id) ?? 0) < OPENCODE_QUOTA_PROBE_FAILURE_BACKOFF_MS) return;
+  quotaProbeAttempts.set(record.id, now);
+  waitUntil(refreshQuota(record, config, fetcher).catch(error => {
+    console.warn(`Failed to refresh OpenCode quota for ${record.id}:`, error);
+  }));
+};
+
 export const runOpencodeScheduledTask = async (record: UpstreamRecord, options: ProviderScheduledOptions): Promise<void> => {
   const config = assertOpencodeUpstreamRecord(record).config;
   const state = readOpencodeUpstreamState(record.state);
@@ -110,7 +133,9 @@ export const createOpencodeProvider = (record: UpstreamRecord): Provider => {
     callOpenAIChatCompletions: async (model, body, signal, opts): Promise<ProviderStreamResult<OpenAIChatCompletionsStreamEvent>> => {
       const upstreamModelId = typeof model.providerData === 'string' ? model.providerData : model.id;
       const now = Date.now();
-      const blocked = quotaBlocked(readOpencodeUpstreamState(record.state), now);
+      const state = readOpencodeUpstreamState(record.state);
+      scheduleOpencodeQuotaProbe(record, config, state, opts.fetcher, opts.waitUntil);
+      const blocked = quotaBlocked(state, now);
       if (blocked !== null) {
         return { ok: false, modelKey: model.id, response: syntheticRateLimit(blocked.reason, blocked.resetsAt, now) };
       }
