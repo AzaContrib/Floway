@@ -7,6 +7,7 @@ import { fluentComponents } from '../../fluent';
 import { useTranslation } from '../../i18n/translation';
 import { dateTime, shortDate } from '../../lib/format-time';
 import { useLocale } from '../../lib/use-locale';
+import { useTimeZone } from '../../lib/use-timezone';
 import { ConfirmFlyout } from '../ui/confirm-flyout';
 import { EmptyState } from '../ui/empty-state';
 import { Input } from '../ui/fluent-form-controls';
@@ -78,6 +79,7 @@ export function GroupsMasterDetail({ disabled, groups, membersByGroup, onCreate,
 function GroupDetails({ disabled, group: selected, members, onDelete, onEdit, onMemberChange, users }: Pick<Parameters<typeof GroupsMasterDetail>[0], 'disabled' | 'onDelete' | 'onEdit' | 'onMemberChange' | 'users'> & { group: ControlPlaneGroup; members: readonly DirectoryMember[] }) {
   const { t } = useTranslation();
   const locale = useLocale();
+  const timeZone = useTimeZone();
   const memberIds = new Set(members.map(member => member.user.id));
   return <section className="grid content-start min-w-0">
     <header className="flex items-center justify-between gap-3 flex-wrap px-[var(--floway-panel-inset)] py-3 border-b border-b-solid border-b-[var(--winui-divider-stroke-default)]">
@@ -85,8 +87,8 @@ function GroupDetails({ disabled, group: selected, members, onDelete, onEdit, on
         <GroupIdentity group={selected} />
         <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
           <Text className="floway-control-label text-fui-fg2" size={200}>{t('dashboard.groupsManagement.members.count', { count: members.length })}</Text>
-          <Tooltip content={dateTime(selected.createdAt, locale)} relationship="description">
-            <Text className="winui-focus-rect floway-control-label text-fui-fg2" size={200} tabIndex={0} wrap={false}><time dateTime={selected.createdAt}>{t('dashboard.groupsManagement.createdAt', { date: shortDate(selected.createdAt, locale) })}</time></Text>
+          <Tooltip content={dateTime(selected.createdAt, locale, timeZone)} relationship="description">
+            <Text className="winui-focus-rect floway-control-label text-fui-fg2" size={200} tabIndex={0} wrap={false}><time dateTime={selected.createdAt}>{t('dashboard.groupsManagement.createdAt', { date: shortDate(selected.createdAt, locale, timeZone) })}</time></Text>
           </Tooltip>
         </div>
       </div>
@@ -106,7 +108,7 @@ function GroupDetails({ disabled, group: selected, members, onDelete, onEdit, on
         </TableRow></TableHeader>
         <TableBody>{members.map(({ user, createdAt: joinedAt }) => <TableRow className="h-11" key={user.id}>
           <TableCell className="!pl-[var(--floway-panel-inset)]"><UserIdentity isAdmin={user.isAdmin} username={user.username} /></TableCell>
-          <TableCell className="whitespace-nowrap tabular-nums"><Tooltip content={dateTime(joinedAt, locale)} relationship="description"><time className="winui-focus-rect floway-control-label whitespace-nowrap" dateTime={joinedAt} tabIndex={0}>{shortDate(joinedAt, locale)}</time></Tooltip></TableCell>
+          <TableCell className="whitespace-nowrap tabular-nums"><Tooltip content={dateTime(joinedAt, locale, timeZone)} relationship="description"><time className="winui-focus-rect floway-control-label whitespace-nowrap" dateTime={joinedAt} tabIndex={0}>{shortDate(joinedAt, locale, timeZone)}</time></Tooltip></TableCell>
           <TableCell><ConfirmFlyout
             actionLabel={t('dashboard.groupsManagement.remove.confirm')}
             disabled={disabled}

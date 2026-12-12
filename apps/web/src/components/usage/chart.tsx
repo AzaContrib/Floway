@@ -5,6 +5,7 @@ import { hasUsageCallout, UsageChartCallout } from './callout';
 import type { CalloutPoint, UsageChartModel } from './types';
 import { fluentComponents } from '../../fluent';
 import { useTranslation } from '../../i18n/translation';
+import { useTimeZone } from '../../lib/use-timezone';
 import { AssumedChartHover } from '../charts/assumed-hover';
 import { chartTickValues, formatAxisDate, type ChartBucket } from '../charts/dashboard-time';
 import { useChartFrame } from '../charts/frame-styles';
@@ -36,6 +37,7 @@ const useAreaBoundaryStyles = makeStyles({
 
 export function UsageChart({ chart, hidden, valueFormatter }: { chart: UsageChartModel; hidden: Set<string>; valueFormatter: (value: number) => string }) {
   const { t } = useTranslation();
+  const timeZone = useTimeZone();
   const areaBoundaryStyles = useAreaBoundaryStyles();
   const chartRootStyles = useChartFrame();
   const entryByLegend = useMemo(() => new Map(chart.entries.map(entry => [entry.legend, entry])), [chart.entries]);
@@ -113,7 +115,7 @@ export function UsageChart({ chart, hidden, valueFormatter }: { chart: UsageChar
 
         const renderedChart = chart.plot.form === 'area' ? (
           <StackedAreaChart
-            customDateTimeFormatter={formatAxisDate}
+            customDateTimeFormatter={date => formatAxisDate(date, timeZone)}
             data={visibleData}
             element={element}
             enablePerfOptimization
@@ -130,7 +132,7 @@ export function UsageChart({ chart, hidden, valueFormatter }: { chart: UsageChar
           />
         ) : (
           <LineChart
-            customDateTimeFormatter={formatAxisDate}
+            customDateTimeFormatter={date => formatAxisDate(date, timeZone)}
             data={visibleData}
             enablePerfOptimization
             height={size.height}

@@ -7,6 +7,7 @@ import { useTranslation } from '../../i18n/translation';
 import { dateTime } from '../../lib/format-time';
 import { useLocale } from '../../lib/use-locale';
 import { useUserPreferences } from '../../lib/use-preferences';
+import { useTimeZone } from '../../lib/use-timezone';
 import { SECTION_STACK_CLASS } from '../ui/layout';
 import { OutcomeMessageBar } from '../ui/outcome-message-bar';
 import { ResourceListActions } from '../ui/resource-list';
@@ -24,6 +25,7 @@ export function OllamaUsageCard({ probeRecord, readOnly = false, record }: { pro
   const { t } = useTranslation();
   const preferences = useUserPreferences();
   const locale = useLocale();
+  const timeZone = useTimeZone();
   // A manual refresh persists server-side too; this local copy only avoids
   // re-fetching the whole record to display the reading it just produced.
   const [refreshed, setRefreshed] = useState<OllamaUsageRefresh | null>(null);
@@ -77,7 +79,7 @@ export function OllamaUsageCard({ probeRecord, readOnly = false, record }: { pro
       </div>
       <div className="flex flex-wrap justify-between gap-x-3">
         <Text size={200} className="text-fui-fg3 tabular-nums">{t('dashboard.upstreamEditor.ollama.usage.allowance', { amount: activityCostText(usage.included.allowanceUsd) })}</Text>
-        <Text size={200} className="text-fui-fg3">{t('dashboard.upstreamEditor.ollama.usage.resets', { time: dateTime(usage.included.until, locale) })}</Text>
+        <Text size={200} className="text-fui-fg3">{t('dashboard.upstreamEditor.ollama.usage.resets', { time: dateTime(usage.included.until, locale, timeZone) })}</Text>
       </div>
     </div>}
 
@@ -86,7 +88,7 @@ export function OllamaUsageCard({ probeRecord, readOnly = false, record }: { pro
       label={t(`dashboard.upstreamEditor.ollama.usage.window.${usageWindow.key}`)}
       percent={usageWindow.percent}
       quotaDisplay={preferences.quotaDisplay}
-      footer={<Text size={200} className="text-fui-fg3 tabular-nums">{t('dashboard.upstreamEditor.ollama.usage.resets', { time: dateTime(usageWindow.resetsAt, locale) })}</Text>}
+      footer={<Text size={200} className="text-fui-fg3 tabular-nums">{t('dashboard.upstreamEditor.ollama.usage.resets', { time: dateTime(usageWindow.resetsAt, locale, timeZone) })}</Text>}
     />)}
 
     {usage !== null && <div className="flex justify-between gap-3">
@@ -95,11 +97,11 @@ export function OllamaUsageCard({ probeRecord, readOnly = false, record }: { pro
     </div>}
 
     {usage?.activity.usageUsd != null && <div className="flex justify-between gap-3">
-      <InfoLabel info={activityCostHint(usage.activity, t, locale)}>{t('dashboard.upstreamEditor.ollama.usage.recentUsage', { count: activityRangeDays(usage.activity.range) })}</InfoLabel>
+      <InfoLabel info={activityCostHint(usage.activity, t, locale, timeZone)}>{t('dashboard.upstreamEditor.ollama.usage.recentUsage', { count: activityRangeDays(usage.activity.range) })}</InfoLabel>
       <Text className="tabular-nums">{activityCostText(usage.activity.usageUsd)}</Text>
     </div>}
 
-    {observation !== null && <Text size={200} align="end" className="text-fui-fg3">{t('dashboard.upstreamEditor.ollama.usage.observed', { time: dateTime(observation.fetchedAt, locale) })}</Text>}
+    {observation !== null && <Text size={200} align="end" className="text-fui-fg3">{t('dashboard.upstreamEditor.ollama.usage.observed', { time: dateTime(observation.fetchedAt, locale, timeZone) })}</Text>}
 
     {!observation && !loading && <Text size={200} className="text-fui-fg3">{t('dashboard.upstreamEditor.ollama.usage.empty')}</Text>}
 

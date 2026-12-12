@@ -23,6 +23,7 @@ import { dateTime, relativeTime, shortDate } from '../../lib/format-time';
 import { NO_READING } from '../../lib/no-reading';
 import { useLocale } from '../../lib/use-locale';
 import { useNow } from '../../lib/use-now';
+import { useTimeZone } from '../../lib/use-timezone';
 import { EmptyState } from '../ui/empty-state';
 import { Checkbox, Dropdown } from '../ui/fluent-form-controls';
 import { OutcomeMessageBar } from '../ui/outcome-message-bar';
@@ -206,6 +207,7 @@ function RequestRowContent({ exportIds, onToggleExport, addressOfRecord, index, 
   const s = useStyles();
   const { t } = useTranslation();
   const locale = useLocale();
+  const timeZone = useTimeZone();
   const address = useRouteAddress(addressOfRecord(record.id), () => onSelect(record.id));
   const severity = requestSeverity(record.status, record.error);
   const tokens = totalTokens(record);
@@ -246,11 +248,11 @@ function RequestRowContent({ exportIds, onToggleExport, addressOfRecord, index, 
           </Text>
           {/* These triggers stay unfocusable: the row is an `option` under a
             roving tabindex, and a focusable descendant breaks that stop. */}
-          <Tooltip content={dateTime(record.startedAt, locale)} relationship="description">
+          <Tooltip content={dateTime(record.startedAt, locale, timeZone)} relationship="description">
             <Text size={200} className="ml-auto shrink-0 text-fui-fg3">
               {/* The narrow style, alone in the app: a trailing column in a dense
                 virtualized row has to fit "4m ago" beside the model name. */}
-              {relativeTime(record.startedAt, locale, { now, style: 'narrow' }) ?? shortDate(record.startedAt, locale)}
+              {relativeTime(record.startedAt, locale, { now, style: 'narrow' }) ?? shortDate(record.startedAt, locale, timeZone)}
             </Text>
           </Tooltip>
         </div>

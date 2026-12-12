@@ -34,11 +34,12 @@ export const quotaSignals = (
   t: TFunction,
   locale: string,
   quotaDisplay: 'used' | 'remaining',
+  timeZone?: string,
 ): CmdcodeSignal[] => {
   const entry = record.state.quota;
   if (entry === null) return [];
   const snapshot = entry.data;
-  const observed = dateTime(new Date(entry.fetchedAt).toISOString(), locale);
+  const observed = dateTime(new Date(entry.fetchedAt).toISOString(), locale, timeZone);
   const signals: CmdcodeSignal[] = [];
 
   for (const definition of WINDOWS) {
@@ -56,7 +57,7 @@ export const quotaSignals = (
           label,
           percent: quotaDisplay === 'used' ? Math.round(percent) : 100 - Math.round(percent),
         }),
-        window.resetAt === null ? null : t('dashboard.upstreams.signals.resets', { time: dateTime(window.resetAt, locale) }),
+        window.resetAt === null ? null : t('dashboard.upstreams.signals.resets', { time: dateTime(window.resetAt, locale, timeZone) }),
         t('dashboard.upstreams.signals.observed', { time: observed }),
       ].filter((part): part is string => part !== null).join('\n'),
       ...(window.exceeded ? { blocked: true } : {}),

@@ -19,11 +19,30 @@ export interface UserPreferences {
    * account that has never chosen a language reads.
    */
   language: SupportedLanguage | null;
+  /**
+   * The IANA zone the dashboard renders times in. `null` follows the browser,
+   * which is what an account that has never chosen a zone reads.
+   */
+  timezone: string | null;
 }
 
 export const defaultUserPreferences: UserPreferences = {
   quotaDisplay: 'remaining',
   language: null,
+  timezone: null,
+};
+
+/**
+ * The canonical IANA name for a zone the runtime knows, or `null` when it
+ * does not. `Intl` resolves aliases (`Asia/Singapore` stays itself, a legacy
+ * alias folds to its primary zone), so stored values are comparable strings.
+ */
+export const canonicalTimeZone = (value: string): string | null => {
+  try {
+    return new Intl.DateTimeFormat('en', { timeZone: value }).resolvedOptions().timeZone ?? null;
+  } catch {
+    return null;
+  }
 };
 
 const isQuotaDisplay = (value: unknown): value is QuotaDisplay =>
@@ -52,7 +71,13 @@ export const parseUserPreferences = (value: unknown): UserPreferences => {
     throw new TypeError(`preferences.language is not one of ${[...SUPPORTED_LANGUAGES, 'null'].join(', ')}`);
   }
 
-  return { quotaDisplay, language };
+  const rawTimezone = record.timezone === undefined ? defaultUserPreferences.timezone : record.timezone;
+  const timezone = typeof rawTimezone === 'string' ? canonicalTimeZone(rawTimezone) : null;
+  if (rawTimezone !== null && timezone === null) {
+    throw new TypeError('preferences.timezone is not an IANA time zone or null');
+  }
+
+  return { quotaDisplay, language, timezone };
 };
 
 export const serializeUserPreferences = (preferences: UserPreferences): string => JSON.stringify(preferences);

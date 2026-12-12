@@ -8,6 +8,7 @@ import { dateTime, relativeTime, shortDate } from '../../lib/format-time';
 import { useLocale } from '../../lib/use-locale';
 import { useMediaQuery } from '../../lib/use-media-query';
 import { useNow } from '../../lib/use-now';
+import { useTimeZone } from '../../lib/use-timezone';
 import { useDangerActionClasses, useDangerTextClass } from '../ui/danger';
 import { ResourceListEmptyState } from '../ui/resource-list';
 import { ScrollArea } from '../ui/scroll-area';
@@ -57,6 +58,7 @@ export function KeysTable({
   const dangerClasses = useDangerActionClasses();
   const narrow = useMediaQuery('(max-width: 760px)');
   const locale = useLocale();
+  const timeZone = useTimeZone();
   const now = useNow(RELATIVE_REFRESH_MS);
   const upstreamById = useMemo(
     () => new Map(upstreams.map(upstream => [upstream.id, upstream])),
@@ -110,7 +112,7 @@ export function KeysTable({
       // No column heads the list, so a date too far back for a relative phrase
       // has to name itself: beside the created date, two bare dates read alike.
       const lastUsed = key.last_used_at
-        ? relativeTime(key.last_used_at, locale, { now }) ?? t('dashboard.apiKeys.table.usedOn', { date: shortDate(key.last_used_at, locale) })
+        ? relativeTime(key.last_used_at, locale, { now }) ?? t('dashboard.apiKeys.table.usedOn', { date: shortDate(key.last_used_at, locale, timeZone) })
         : t('dashboard.apiKeys.table.never');
       return <ListItem checkmark={null} className={s.mobileItem} disabledSelection={disabled} key={key.id} value={key.id}>
         <div className="flex items-start gap-2 min-w-0 w-full">
@@ -124,7 +126,7 @@ export function KeysTable({
             </Tooltip>
             <Text block size={200} className="text-fui-fg2">{upstreamOrderText(key, t)}</Text>
             <div className="flex flex-wrap gap-x-3 text-fui-fg3">
-              <Text size={200}>{shortDate(key.created_at, locale)}</Text>
+              <Text size={200}>{shortDate(key.created_at, locale, timeZone)}</Text>
               <Text size={200}>{lastUsed}</Text>
             </div>
           </div>
@@ -215,15 +217,15 @@ export function KeysTable({
               </TableCell>
               <TableCell>{upstreamOrderText(key, t)}</TableCell>
               <TableCell>
-                <Tooltip content={dateTime(key.created_at, locale)} relationship="description">
-                  <span className="winui-focus-rect" tabIndex={0}>{shortDate(key.created_at, locale)}</span>
+                <Tooltip content={dateTime(key.created_at, locale, timeZone)} relationship="description">
+                  <span className="winui-focus-rect" tabIndex={0}>{shortDate(key.created_at, locale, timeZone)}</span>
                 </Tooltip>
               </TableCell>
               <TableCell>
                 {key.last_used_at
-                  ? <Tooltip content={dateTime(key.last_used_at, locale)} relationship="description">
+                  ? <Tooltip content={dateTime(key.last_used_at, locale, timeZone)} relationship="description">
                       <span className="winui-focus-rect" tabIndex={0}>
-                        {relativeTime(key.last_used_at, locale, { now }) ?? shortDate(key.last_used_at, locale)}
+                        {relativeTime(key.last_used_at, locale, { now }) ?? shortDate(key.last_used_at, locale, timeZone)}
                       </span>
                     </Tooltip>
                   : <span>{t('dashboard.apiKeys.table.never')}</span>}

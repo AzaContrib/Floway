@@ -25,6 +25,7 @@ import { dateTime, relativeTime } from '../../lib/format-time';
 import { useEntryRewrite } from '../../lib/page-navigation';
 import { useLocale } from '../../lib/use-locale';
 import { useNow } from '../../lib/use-now';
+import { useTimeZone } from '../../lib/use-timezone';
 import { BackNavigationButton } from '../ui/back-navigation-button';
 import { ConfirmDialog } from '../ui/confirm-dialog';
 import { useDangerTextClass } from '../ui/danger';
@@ -481,6 +482,7 @@ function ModelsWorkspace({ detailSection, discovered, modelSelection, modelsErro
 function ModelsCacheStatus({ cache }: { cache: UpstreamRecord['modelsCache'] }) {
   const { t } = useTranslation();
   const locale = useLocale();
+  const timeZone = useTimeZone();
   const now = useNow(10_000);
   const { copy, outcomeFor } = useCopyToClipboard();
   const copyLabel = useCopyLabel();
@@ -490,11 +492,11 @@ function ModelsCacheStatus({ cache }: { cache: UpstreamRecord['modelsCache'] }) 
     : now - cache.fetchedAt < 10_000
       ? t('dashboard.upstreamEditor.models.cacheFetchedNow')
       : t('dashboard.upstreamEditor.models.cacheFetched', {
-          time: relativeTime(cache.fetchedAt, locale, { now }) ?? dateTime(cache.fetchedAt, locale),
+          time: relativeTime(cache.fetchedAt, locale, { now }) ?? dateTime(cache.fetchedAt, locale, timeZone),
         });
   const detail = lastError
-    ? t('dashboard.upstreamEditor.models.cacheErrorDetail', { message: modelErrorExcerpt(lastError.message, MODEL_ERROR_EDITOR_LENGTH), time: dateTime(lastError.at, locale) })
-    : cache.fetchedAt === null ? label : dateTime(cache.fetchedAt, locale);
+    ? t('dashboard.upstreamEditor.models.cacheErrorDetail', { message: modelErrorExcerpt(lastError.message, MODEL_ERROR_EDITOR_LENGTH), time: dateTime(lastError.at, locale, timeZone) })
+    : cache.fetchedAt === null ? label : dateTime(cache.fetchedAt, locale, timeZone);
   return <span className="inline-flex items-center gap-1">
     <Tooltip content={detail} relationship="description">
       <span className="winui-focus-rect inline-flex items-center gap-1 text-fui-fg2" tabIndex={0}>

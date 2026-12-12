@@ -89,9 +89,10 @@ export const buildPerformanceQuery = (
   groupBy: PerformanceGroupBy,
   filters: PerformanceFilters,
   nowMs: number,
+  timeZone?: string,
 ): Record<string, string | string[]> => {
   return {
-    ...dashboardRangeQuery(range, nowMs),
+    ...dashboardRangeQuery(range, nowMs, timeZone),
     group_by: groupBy,
     filter_model: filters.model,
     filter_upstream: filters.upstream,

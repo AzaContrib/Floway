@@ -5,6 +5,8 @@ import { useTranslation } from '../../i18n/translation';
 import { calendarDate, parseCalendarDate } from '../../lib/calendar-date';
 import { formatDate, numericDate } from '../../lib/format-time';
 import { useLocale } from '../../lib/use-locale';
+import { useTimeZone } from '../../lib/use-timezone';
+import { timeZoneDateString } from '../../lib/zoned-time';
 import { RANGE_CELL_BORDER, RANGE_CELL_STROKE, RANGE_CELL_SIZE, RANGE_CONTENT_SIZE, RANGE_DRILL_EASING, RANGE_DRILL_MS, RANGE_DRILL_OUT_MS, RANGE_HEADER_FADE_MS, RANGE_LARGE_COLUMNS, RANGE_NAVIGATION_MS, RANGE_SNAPSHOT_MS, rangeNavigationFrames } from '../../winui/calendar-range';
 
 export interface CalendarRangeSelection { start: string | null; end: string | null }
@@ -35,6 +37,7 @@ export function CalendarRange({ autoFocus = false, displayDate, onChange, value 
 }) {
   const { t } = useTranslation();
   const locale = useLocale();
+  const timeZone = useTimeZone();
   const [view, setView] = useState({ mode: 'month' as Mode, date: parseCalendarDate(displayDate), focused: displayDate });
   const { mode, date, focused } = view;
   const focusKey = calendarDate(cellDate(mode, parseCalendarDate(focused)));
@@ -169,7 +172,7 @@ export function CalendarRange({ autoFocus = false, displayDate, onChange, value 
     event.preventDefault();
     focusDate(start);
   };
-  const [today] = useState(() => parseCalendarDate(calendarDate(new Date(Date.now()))));
+  const [today] = useState(() => parseCalendarDate(timeZone === undefined ? calendarDate(new Date(Date.now())) : timeZoneDateString(Date.now(), timeZone)));
   const cellSize = mode === 'month' ? RANGE_CELL_SIZE : RANGE_CONTENT_SIZE / RANGE_LARGE_COLUMNS;
   const circleSize = cellSize - 2 * RANGE_CELL_BORDER;
   const radius = circleSize / 2;

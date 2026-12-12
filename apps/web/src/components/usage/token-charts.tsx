@@ -7,6 +7,7 @@ import { SummaryMetrics } from './summary-metrics';
 import type { UsageGroupBy, UsageMetric, UsageOverviewResponse, UsageRange, UsageUpstream } from './types';
 import { useTranslation } from '../../i18n/translation';
 import { useLocale } from '../../lib/use-locale';
+import { useTimeZone } from '../../lib/use-timezone';
 import type { TelemetryDimension } from '../telemetry/dimension-controls';
 import { EmptyStateLine } from '../ui/empty-state';
 import { usageUpstreamDimensionValue } from '@floway-dev/protocols/browser';
@@ -26,6 +27,7 @@ export function TokenUsageCharts({ usage, dimensions, upstreams, groupBy, range,
 }) {
   const { t } = useTranslation();
   const locale = useLocale();
+  const timeZone = useTimeZone();
   const selected = dimensions?.find(dimension => dimension.key === groupBy);
   if (dimensions !== null && selected === undefined) throw new RangeError(`Unknown Usage grouping dimension: ${groupBy}`);
   const model = useMemo(() => {
@@ -34,11 +36,11 @@ export function TokenUsageCharts({ usage, dimensions, upstreams, groupBy, range,
     return {
       summary: summarizeUsage(hidden.size === 0 ? usage.axes.none : visible),
       chart: buildTokenChart({
-        records: usage.series, dimensionOptions: selected.options, metric, range, buckets: dashboardBuckets(range, loadedAt),
+        records: usage.series, dimensionOptions: selected.options, metric, range, buckets: dashboardBuckets(range, loadedAt, timeZone),
         seriesHues: groupBy === 'upstream' ? new Map(upstreams.map(upstream => [usageUpstreamDimensionValue(upstream.id), upstream.hue])) : undefined,
       }),
     };
-  }, [groupBy, hidden, loadedAt, metric, range, selected, upstreams, usage]);
+  }, [groupBy, hidden, loadedAt, metric, range, selected, timeZone, upstreams, usage]);
   if (model === null || selected === undefined) return <EmptyStateLine>{t('dashboard.pages.unavailable')}</EmptyStateLine>;
   return <>
     <UsageChartSection chart={model.chart} detailsLabel={selected.groupLabel} hidden={hidden} onHiddenChange={onHiddenChange}

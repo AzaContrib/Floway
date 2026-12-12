@@ -202,28 +202,43 @@ const patchPreferences = (sessionId: string, body: unknown) => requestApp('/api/
 
 test('PATCH /api/users/me/preferences saves the signed-in account preferences and returns them with /auth/me', async () => {
   const { adminSession, repo } = await setupAppTest({
-    userPreferences: { quotaDisplay: 'remaining', language: null },
+    userPreferences: { quotaDisplay: 'remaining', language: null, timezone: null },
   });
 
   const response = await patchPreferences(adminSession, { quotaDisplay: 'used', language: 'zh-Hans' });
   assertEquals(response.status, 200);
-  expect(await response.json()).toEqual({ preferences: { quotaDisplay: 'used', language: 'zh-Hans' } });
-  expect(await repo.userPreferences.get(1)).toEqual({ quotaDisplay: 'used', language: 'zh-Hans' });
+  expect(await response.json()).toEqual({ preferences: { quotaDisplay: 'used', language: 'zh-Hans', timezone: null } });
+  expect(await repo.userPreferences.get(1)).toEqual({ quotaDisplay: 'used', language: 'zh-Hans', timezone: null });
 
   const me = await requestApp('/auth/me', { headers: { 'x-floway-session': adminSession } });
-  const body = (await me.json()) as { user: { preferences: { quotaDisplay: string; language: string | null } } };
-  expect(body.user.preferences).toEqual({ quotaDisplay: 'used', language: 'zh-Hans' });
+  const body = (await me.json()) as { user: { preferences: { quotaDisplay: string; language: string | null; timezone: string | null } } };
+  expect(body.user.preferences).toEqual({ quotaDisplay: 'used', language: 'zh-Hans', timezone: null });
 });
 
 test('PATCH /api/users/me/preferences merges a partial update and clears language with null', async () => {
   const { adminSession, repo } = await setupAppTest();
 
   await patchPreferences(adminSession, { language: 'zh-Hans' });
-  expect(await repo.userPreferences.get(1)).toEqual({ quotaDisplay: 'remaining', language: 'zh-Hans' });
+  expect(await repo.userPreferences.get(1)).toEqual({ quotaDisplay: 'remaining', language: 'zh-Hans', timezone: null });
 
   const cleared = await patchPreferences(adminSession, { language: null });
   assertEquals(cleared.status, 200);
-  expect(await repo.userPreferences.get(1)).toEqual({ quotaDisplay: 'remaining', language: null });
+  expect(await repo.userPreferences.get(1)).toEqual({ quotaDisplay: 'remaining', language: null, timezone: null });
+});
+
+test('PATCH /api/users/me/preferences saves a time zone, clears it with null, and rejects an unknown zone', async () => {
+  const { adminSession, repo } = await setupAppTest();
+
+  const saved = await patchPreferences(adminSession, { timezone: 'Asia/Singapore' });
+  assertEquals(saved.status, 200);
+  expect(await repo.userPreferences.get(1)).toEqual({ quotaDisplay: 'remaining', language: null, timezone: 'Asia/Singapore' });
+
+  const cleared = await patchPreferences(adminSession, { timezone: null });
+  assertEquals(cleared.status, 200);
+  expect(await repo.userPreferences.get(1)).toEqual({ quotaDisplay: 'remaining', language: null, timezone: null });
+
+  assertEquals((await patchPreferences(adminSession, { timezone: 'Not/AZone' })).status, 400);
+  expect(await repo.userPreferences.get(1)).toEqual({ quotaDisplay: 'remaining', language: null, timezone: null });
 });
 
 test('PATCH /api/users/me/preferences rejects an unknown direction and an empty body', async () => {

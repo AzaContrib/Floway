@@ -95,14 +95,14 @@ const detailText = (parts: (string | null)[]): string =>
 const shownPercent = (t: TFunction, usedPercent: number, quotaDisplay: QuotaDisplay): string =>
   t('dashboard.upstreams.signals.percent', { percent: quotaDisplay === 'used' ? Math.round(usedPercent) : 100 - Math.round(usedPercent) });
 
-const meterDetail = (t: TFunction, label: string, usedPercent: number, quotaDisplay: QuotaDisplay, resetAt: string | null, observedAt: string | number | null, locale: string): string =>
+const meterDetail = (t: TFunction, label: string, usedPercent: number, quotaDisplay: QuotaDisplay, resetAt: string | null, observedAt: string | number | null, locale: string, timeZone?: string): string =>
   detailText([
     t(quotaDisplay === 'used' ? 'dashboard.upstreams.signals.used' : 'dashboard.upstreams.signals.remaining', {
       label,
       percent: quotaDisplay === 'used' ? Math.round(usedPercent) : 100 - Math.round(usedPercent),
     }),
-    resetAt === null ? null : t('dashboard.upstreams.signals.resets', { time: dateTime(resetAt, locale) }),
-    observedAt === null ? null : t('dashboard.upstreams.signals.observed', { time: dateTime(observedAt, locale) }),
+    resetAt === null ? null : t('dashboard.upstreams.signals.resets', { time: dateTime(resetAt, locale, timeZone) }),
+    observedAt === null ? null : t('dashboard.upstreams.signals.observed', { time: dateTime(observedAt, locale, timeZone) }),
   ]);
 
 // Last on the line: the windows are what an operator reads at a glance, and this
@@ -111,16 +111,16 @@ const meterDetail = (t: TFunction, label: string, usedPercent: number, quotaDisp
 //
 // Each provider decides whether its limit is still running before reaching here,
 // so this is handed an instant that has not passed and words the wait it leaves.
-const blockedSignal = (until: string, t: TFunction, locale: string, now: number): UpstreamSignal => ({
+const blockedSignal = (until: string, t: TFunction, locale: string, now: number, timeZone?: string): UpstreamSignal => ({
   key: 'rate-limited',
   percent: null,
   value: t('dashboard.upstreams.signals.rateLimited'),
   label: formatRemaining(Date.parse(until) - now, locale),
-  detail: t('dashboard.upstreams.signals.rateLimitedDetail', { time: dateTime(until, locale) }),
+  detail: t('dashboard.upstreams.signals.rateLimitedDetail', { time: dateTime(until, locale, timeZone) }),
   blocked: true,
 });
 
-const copilotSignals = (record: Extract<UpstreamRecord, { kind: 'copilot' }>, t: TFunction, locale: string, quotaDisplay: QuotaDisplay): UpstreamSignal[] => {
+const copilotSignals = (record: Extract<UpstreamRecord, { kind: 'copilot' }>, t: TFunction, locale: string, quotaDisplay: QuotaDisplay, timeZone?: string): UpstreamSignal[] => {
   const quota = copilotQuota(record);
   if (quota === null) return [];
   // Only what is capped: the editor card stands a row in for a seat with nothing
@@ -134,12 +134,12 @@ const copilotSignals = (record: Extract<UpstreamRecord, { kind: 'copilot' }>, t:
       key: bucket.id,
       percent: bucket.usedPercent,
       value: shownPercent(t, bucket.usedPercent, quotaDisplay),
-      label: quota.reset_at == null ? null : t('dashboard.upstreams.signals.until', { date: shortDate(quota.reset_at, locale) }),
-      detail: meterDetail(t, copilotQuotaName(t, bucket.id, 'allowance'), bucket.usedPercent, quotaDisplay, quota.reset_at ?? null, quota.observed_at, locale),
+      label: quota.reset_at == null ? null : t('dashboard.upstreams.signals.until', { date: shortDate(quota.reset_at, locale, timeZone) }),
+      detail: meterDetail(t, copilotQuotaName(t, bucket.id, 'allowance'), bucket.usedPercent, quotaDisplay, quota.reset_at ?? null, quota.observed_at, locale, timeZone),
     }));
 };
 
-const codexSignals = (record: Extract<UpstreamRecord, { kind: 'codex' }>, t: TFunction, locale: string, now: number, quotaDisplay: QuotaDisplay): UpstreamSignal[] => {
+const codexSignals = (record: Extract<UpstreamRecord, { kind: 'codex' }>, t: TFunction, locale: string, now: number, quotaDisplay: QuotaDisplay, timeZone?: string): UpstreamSignal[] => {
   const entry = latestQuotaEntry(quotaEntries(record.codex_quota, now));
   const credits = latestCredits(record.codex_quota);
   const signals: UpstreamSignal[] = entry === null ? [] : entry.windows.map(item => {
@@ -153,7 +153,7 @@ const codexSignals = (record: Extract<UpstreamRecord, { kind: 'codex' }>, t: TFu
       percent: item.percent,
       value: shownPercent(t, item.percent, quotaDisplay),
       label,
-      detail: meterDetail(t, label, item.percent, quotaDisplay, item.resetAt, entry.observedAt, locale),
+      detail: meterDetail(t, label, item.percent, quotaDisplay, item.resetAt, entry.observedAt, locale, timeZone),
     };
   });
 
@@ -175,10 +175,10 @@ const codexSignals = (record: Extract<UpstreamRecord, { kind: 'codex' }>, t: TFu
   // family that tripped, which is not always one of the two this row shows.
   // `quotaEntries` has already dropped a limit that has lifted.
   if (entry?.rateLimitedUntil == null) return signals;
-  return signals.concat(blockedSignal(entry.rateLimitedUntil, t, locale, now));
+  return signals.concat(blockedSignal(entry.rateLimitedUntil, t, locale, now, timeZone));
 };
 
-const claudeCodeSignals = (record: Extract<UpstreamRecord, { kind: 'claude-code' }>, t: TFunction, locale: string, now: number, quotaDisplay: QuotaDisplay): UpstreamSignal[] => {
+const claudeCodeSignals = (record: Extract<UpstreamRecord, { kind: 'claude-code' }>, t: TFunction, locale: string, now: number, quotaDisplay: QuotaDisplay, timeZone?: string): UpstreamSignal[] => {
   const lookup = findCredential(record);
   const credential = lookup.kind === 'present' ? lookup.credential : null;
   const windows: UpstreamSignal[] = quotaWindows(credential).map(row => {
@@ -191,7 +191,7 @@ const claudeCodeSignals = (record: Extract<UpstreamRecord, { kind: 'claude-code'
       percent: row.percent,
       value: shownPercent(t, row.percent, quotaDisplay),
       label,
-      detail: meterDetail(t, label, row.percent, quotaDisplay, row.resetAt, row.fetchedAt, locale),
+      detail: meterDetail(t, label, row.percent, quotaDisplay, row.resetAt, row.fetchedAt, locale, timeZone),
     };
   });
 
@@ -200,10 +200,10 @@ const claudeCodeSignals = (record: Extract<UpstreamRecord, { kind: 'claude-code'
   // shared rule answers, so the answer is the same here, on the account card,
   // and at the router that decides whether to send the upstream any work.
   const until = rateLimitedUntil(credential?.quotaSnapshot, now);
-  return until === null ? windows : windows.concat(blockedSignal(until, t, locale, now));
+  return until === null ? windows : windows.concat(blockedSignal(until, t, locale, now, timeZone));
 };
 
-const ollamaSignals = (record: Extract<UpstreamRecord, { kind: 'ollama' }>, t: TFunction, locale: string, quotaDisplay: QuotaDisplay): UpstreamSignal[] => {
+const ollamaSignals = (record: Extract<UpstreamRecord, { kind: 'ollama' }>, t: TFunction, locale: string, quotaDisplay: QuotaDisplay, timeZone?: string): UpstreamSignal[] => {
   const probe = record.state?.usageProbe ?? null;
   const observation = probe?.observation ?? null;
   if (observation === null) return [];
@@ -216,7 +216,7 @@ const ollamaSignals = (record: Extract<UpstreamRecord, { kind: 'ollama' }>, t: T
       percent: item.percent,
       value: shownPercent(t, item.percent, quotaDisplay),
       label,
-      detail: meterDetail(t, label, item.percent, quotaDisplay, item.resetsAt, observation.fetchedAt, locale),
+      detail: meterDetail(t, label, item.percent, quotaDisplay, item.resetsAt, observation.fetchedAt, locale, timeZone),
     };
   });
 
@@ -229,7 +229,7 @@ const ollamaSignals = (record: Extract<UpstreamRecord, { kind: 'ollama' }>, t: T
       percent,
       value: shownPercent(t, percent, quotaDisplay),
       label: `${activityCostText(quotaDisplay === 'used' ? used : included.balanceUsd)} / ${activityCostText(included.allowanceUsd)}`,
-      detail: detailText([includedCreditsHint(included, t, locale), t('dashboard.upstreamEditor.ollama.usage.resets', { time: dateTime(included.until, locale) })]),
+      detail: detailText([includedCreditsHint(included, t, locale, timeZone), t('dashboard.upstreamEditor.ollama.usage.resets', { time: dateTime(included.until, locale, timeZone) })]),
     });
     return signals;
   }
@@ -241,24 +241,24 @@ const ollamaSignals = (record: Extract<UpstreamRecord, { kind: 'ollama' }>, t: T
       percent: null,
       value: activityCostText(cost.usageUsd),
       label: null,
-      detail: activityCostHint(cost, t, locale),
+      detail: activityCostHint(cost, t, locale, timeZone),
     });
   }
   return signals;
 };
 
-const upstreamSignals = (record: UpstreamRecord, t: TFunction, locale: string, now: number, quotaDisplay: QuotaDisplay): UpstreamSignal[] => {
+const upstreamSignals = (record: UpstreamRecord, t: TFunction, locale: string, now: number, quotaDisplay: QuotaDisplay, timeZone?: string): UpstreamSignal[] => {
   switch (record.kind) {
   // An operator-configured endpoint publishes no account of its own to report on.
   case 'custom':
   case 'azure':
     return [];
-  case 'copilot': return copilotSignals(record, t, locale, quotaDisplay);
-  case 'codex': return codexSignals(record, t, locale, now, quotaDisplay);
-  case 'claude-code': return claudeCodeSignals(record, t, locale, now, quotaDisplay);
-  case 'ollama': return ollamaSignals(record, t, locale, quotaDisplay);
-  case 'cmdcode': return cmdcodeQuotaSignals(record, t, locale, quotaDisplay);
-  case 'opencode': return opencodeQuotaSignals(record, t, locale, quotaDisplay);
+  case 'copilot': return copilotSignals(record, t, locale, quotaDisplay, timeZone);
+  case 'codex': return codexSignals(record, t, locale, now, quotaDisplay, timeZone);
+  case 'claude-code': return claudeCodeSignals(record, t, locale, now, quotaDisplay, timeZone);
+  case 'ollama': return ollamaSignals(record, t, locale, quotaDisplay, timeZone);
+  case 'cmdcode': return cmdcodeQuotaSignals(record, t, locale, quotaDisplay, timeZone);
+  case 'opencode': return opencodeQuotaSignals(record, t, locale, quotaDisplay, timeZone);
   }
 };
 
@@ -280,9 +280,9 @@ const upstreamPlan = (record: UpstreamRecord): string | null => {
   }
 };
 
-export const upstreamReadout = (record: UpstreamRecord, t: TFunction, locale: string, now: number, quotaDisplay: QuotaDisplay): UpstreamReadout => ({
+export const upstreamReadout = (record: UpstreamRecord, t: TFunction, locale: string, now: number, quotaDisplay: QuotaDisplay, timeZone?: string): UpstreamReadout => ({
   plan: upstreamPlan(record) ?? t(`provider.${record.kind}`, providerLabel(record.kind)),
-  signals: upstreamSignals(record, t, locale, now, quotaDisplay),
+  signals: upstreamSignals(record, t, locale, now, quotaDisplay, timeZone),
 });
 
 export function UpstreamSignals({ record }: { record: UpstreamRecord }) {
@@ -293,7 +293,7 @@ export function UpstreamSignals({ record }: { record: UpstreamRecord }) {
   // counts down on the wall clock rather than only when the record changes.
   const now = useNow(WALL_CLOCK_REFRESH_MS);
   const preferences = useUserPreferences();
-  const { plan, signals } = upstreamReadout(record, t, locale, now, preferences.quotaDisplay);
+  const { plan, signals } = upstreamReadout(record, t, locale, now, preferences.quotaDisplay, preferences.timezone ?? undefined);
 
   return <div className="flex items-baseline gap-x-1.5 min-w-0">
     <Text size={200} className="text-fui-fg3 flex-none" weight="medium" wrap={false}>

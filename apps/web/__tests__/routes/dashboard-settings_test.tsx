@@ -17,7 +17,7 @@ const user = {
   isAdmin: true,
   canViewPermissions: true,
   canViewUpstreams: true,
-  preferences: { quotaDisplay: 'remaining' as const, language: null },
+  preferences: { quotaDisplay: 'remaining' as const, language: null, timezone: null },
 };
 
 const renderPage = () => renderInApp(<RouterProvider router={createMemoryRouter([
@@ -34,7 +34,7 @@ afterEach(() => vi.unstubAllGlobals());
 
 describe('preference form', () => {
   it('saves the draft only after the operator submits it', async () => {
-    const fetch = vi.fn(async () => Response.json({ preferences: { quotaDisplay: 'used', language: null } }));
+    const fetch = vi.fn(async () => Response.json({ preferences: { quotaDisplay: 'used', language: null, timezone: null } }));
     vi.stubGlobal('fetch', fetch);
     renderPage();
 
@@ -49,13 +49,30 @@ describe('preference form', () => {
     expect(fetch).not.toHaveBeenCalled();
 
     fireEvent.click(save);
-    await waitFor(() => expect(useAuthStore.getState().session!.user.preferences).toEqual({ quotaDisplay: 'used', language: null }));
+    await waitFor(() => expect(useAuthStore.getState().session!.user.preferences).toEqual({ quotaDisplay: 'used', language: null, timezone: null }));
 
     const request = fetch.mock.calls[0] as unknown as [string, RequestInit];
     const url = new URL(request[0], 'http://localhost');
     expect(url.pathname).toBe('/api/users/me/preferences');
     expect(request[1].method).toBe('PATCH');
-    expect(JSON.parse(String(request[1].body))).toEqual({ quotaDisplay: 'used', language: null });
+    expect(JSON.parse(String(request[1].body))).toEqual({ quotaDisplay: 'used', language: null, timezone: null });
+  });
+
+  it('saves a chosen time zone only after the operator submits it', async () => {
+    const fetch = vi.fn(async () => Response.json({ preferences: { quotaDisplay: 'remaining', language: null, timezone: 'Asia/Singapore' } }));
+    vi.stubGlobal('fetch', fetch);
+    renderPage();
+
+    fireEvent.click(screen.getByRole('combobox', { name: 'Time zone' }));
+    fireEvent.click(await screen.findByRole('option', { name: 'Asia/Singapore' }));
+    expect(useAuthStore.getState().session!.user.preferences.timezone).toBeNull();
+    expect(fetch).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Save preferences' }));
+    await waitFor(() => expect(useAuthStore.getState().session!.user.preferences.timezone).toBe('Asia/Singapore'));
+
+    const request = fetch.mock.calls[0] as unknown as [string, RequestInit];
+    expect(JSON.parse(String(request[1].body))).toEqual({ quotaDisplay: 'remaining', language: null, timezone: 'Asia/Singapore' });
   });
 
   it('keeps the saved value when the server refuses the write', async () => {

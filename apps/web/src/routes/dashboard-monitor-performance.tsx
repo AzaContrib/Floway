@@ -46,6 +46,7 @@ import { formatDuration } from '../lib/format-duration';
 import { formatCount, formatTokenRateFromTpot } from '../lib/format-number';
 import { useEntryRewrite } from '../lib/page-navigation';
 import { useLocale } from '../lib/use-locale';
+import { storedTimeZone, useTimeZone } from '../lib/use-timezone';
 
 const { Button, Tab, TabList, Text, Tooltip } = fluentComponents;
 
@@ -70,7 +71,7 @@ export async function clientLoader({ request }: Route.ClientLoaderArgs): Promise
   });
   const loadedAt = Date.now();
   const requestedState = { ...parsed, ...scoped };
-  const query = buildPerformanceQuery(requestedState.range, requestedState.groupBy, requestedState.filters, loadedAt);
+  const query = buildPerformanceQuery(requestedState.range, requestedState.groupBy, requestedState.filters, loadedAt, storedTimeZone());
   const [initialOverview, runtime] = await Promise.all([
     callApi(() => api.api.performance.overview.$get({ query })),
     callApi(() => api.api['runtime-info'].$get()),
@@ -86,7 +87,7 @@ export async function clientLoader({ request }: Route.ClientLoaderArgs): Promise
   const overview = !normalization.changed
     ? initialOverview
     : await callApi(() => api.api.performance.overview.$get({
-        query: buildPerformanceQuery(normalization.state.range, normalization.state.groupBy, normalization.state.filters, loadedAt),
+        query: buildPerformanceQuery(normalization.state.range, normalization.state.groupBy, normalization.state.filters, loadedAt, storedTimeZone()),
       }));
   return {
     currentUserId: String(user.id),
@@ -120,6 +121,7 @@ export default function DashboardMonitorPerformance({ loaderData }: Route.Compon
   const [error, setError] = useState<GlobalError | null>(loaderData.error);
   const pendingRegionAvailableRef = useRef<boolean | null>(null);
   const locale = useLocale();
+  const timeZone = useTimeZone();
   const identityContext = {
     currentUserId: loaderData.currentUserId,
     fallbackGroup: 'model' as const,
@@ -129,7 +131,7 @@ export default function DashboardMonitorPerformance({ loaderData }: Route.Compon
   // A background poll must not clear a failure the operator has not read.
   const reload = useCallback(async (signal: AbortSignal, { background, requestedAt }: { background: boolean; requestedAt: number }) => {
     if (!background) setError(null);
-    const search = buildPerformanceQuery(query.range, query.groupBy, query.filters, requestedAt);
+    const search = buildPerformanceQuery(query.range, query.groupBy, query.filters, requestedAt, timeZone);
     if (regionAvailable !== null) {
       const result = await callApi(() => api.api.performance.overview.$get(
         { query: search },
@@ -180,7 +182,7 @@ export default function DashboardMonitorPerformance({ loaderData }: Route.Compon
     let result;
     if (normalization.changed) {
       result = await callApi(() => api.api.performance.overview.$get(
-        { query: buildPerformanceQuery(committedQuery.range, committedQuery.groupBy, committedQuery.filters, requestedAt) },
+        { query: buildPerformanceQuery(committedQuery.range, committedQuery.groupBy, committedQuery.filters, requestedAt, timeZone) },
         { init: { signal } },
       ));
     } else {
@@ -201,7 +203,7 @@ export default function DashboardMonitorPerformance({ loaderData }: Route.Compon
     setBreakdownGroup(current => normalizePerformanceBreakdownForRuntime(current, nextRegionAvailable));
     setOverview(result.data);
     return normalization.changed ? committedQuery : true;
-  }, [query, regionAvailable]);
+  }, [query, regionAvailable, timeZone]);
 
   const onQueryCommit = useCallback((previous: typeof query, next: typeof query) => {
     if (previous.groupBy !== next.groupBy) setHiddenSeries(new Set());
@@ -252,7 +254,7 @@ export default function DashboardMonitorPerformance({ loaderData }: Route.Compon
     ...current,
     ...changeTelemetryFilter(current, key, value, identityContext),
   }));
-  const buckets = useMemo(() => performanceBuckets(loadedQuery.range, loadedAt), [loadedAt, loadedQuery.range]);
+  const buckets = useMemo(() => performanceBuckets(loadedQuery.range, loadedAt, timeZone), [loadedAt, loadedQuery.range, timeZone]);
   const labels = useMemo(() => overview && performanceLabels(overview, overview.upstreams), [overview]);
   const chart = useMemo(() => overview && labels && buildPerformanceChart(overview.series, metric, percentiles, loadedQuery.groupBy, labels, buckets, loadedQuery.range), [buckets, labels, loadedQuery.groupBy, loadedQuery.range, metric, overview, percentiles]);
 

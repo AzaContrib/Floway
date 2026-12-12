@@ -28,10 +28,11 @@ export const quotaSignals = (
   t: TFunction,
   locale: string,
   quotaDisplay: 'used' | 'remaining',
+  timeZone?: string,
 ): OpencodeSignal[] => {
   const entry = record.state.quota;
   if (entry === null) return [];
-  const observed = dateTime(new Date(entry.fetchedAt).toISOString(), locale);
+  const observed = dateTime(new Date(entry.fetchedAt).toISOString(), locale, timeZone);
   return WINDOWS.map(definition => {
     const window = entry.data[definition.key];
     const label = t(definition.label);
@@ -47,7 +48,7 @@ export const quotaSignals = (
           label,
           percent: quotaDisplay === 'used' ? Math.round(window.usedPercent) : Math.round(window.remainingPercent),
         }),
-        t('dashboard.upstreams.signals.resets', { time: dateTime(window.resetsAt, locale) }),
+        t('dashboard.upstreams.signals.resets', { time: dateTime(window.resetsAt, locale, timeZone) }),
         t('dashboard.upstreams.signals.observed', { time: observed }),
       ].join('\n'),
       ...(window.status === 'rate-limited' ? { blocked: true } : {}),

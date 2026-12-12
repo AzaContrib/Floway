@@ -208,6 +208,11 @@ const zhHansCN = {
             description: '控制台界面使用的语言',
             browser: '跟随浏览器',
           },
+          timezone: {
+            title: '时区',
+            description: '控制台中时间以此时区显示',
+            browser: '跟随浏览器',
+          },
           save: '保存偏好',
           saved: '偏好已保存。',
         },

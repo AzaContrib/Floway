@@ -1,6 +1,6 @@
-import { DataUsage24Regular, LocalLanguage24Regular, LockClosed24Regular } from '@fluentui/react-icons';
+import { Clock24Regular, DataUsage24Regular, LocalLanguage24Regular, LockClosed24Regular } from '@fluentui/react-icons';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 import { useFetcher } from 'react-router';
 import { z } from 'zod';
@@ -20,6 +20,7 @@ import { SectionHeader } from '../components/ui/section-header';
 import { SettingsCard } from '../components/ui/settings-card';
 import { fluentComponents } from '../fluent';
 import { browserLanguage, normalizeLanguage, supportedLanguages } from '../i18n/languages';
+import { browserTimeZone, supportedTimeZones } from '../lib/timezones';
 import { useUserPreferences } from '../lib/use-preferences';
 import { useAuthStore } from '../stores/auth-store';
 import { QUOTA_DISPLAYS, type QuotaDisplay, type SupportedLanguage, type UserPreferences } from '@floway-dev/protocols/browser';
@@ -123,7 +124,7 @@ function PreferencesSection() {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const dirty = draft.quotaDisplay !== saved.quotaDisplay || draft.language !== saved.language;
+  const dirty = draft.quotaDisplay !== saved.quotaDisplay || draft.language !== saved.language || draft.timezone !== saved.timezone;
 
   const save = async () => {
     // Nothing to send, so the button answers a press without a request rather
@@ -151,6 +152,10 @@ function PreferencesSection() {
     used: t('dashboard.settings.preferences.quotaDisplay.used'),
   };
   const languageLabel = draft.language === null ? t('dashboard.settings.preferences.language.browser') : languageNames[draft.language];
+  const timeZones = useMemo(() => supportedTimeZones([saved.timezone]), [saved.timezone]);
+  const browserZone = useMemo(() => browserTimeZone(), []);
+  const browserZoneLabel = `${t('dashboard.settings.preferences.timezone.browser')} (${browserZone})`;
+  const timezoneLabel = draft.timezone ?? browserZoneLabel;
 
   return <>
     <div className="grid gap-1">
@@ -193,6 +198,28 @@ function PreferencesSection() {
         description={t('dashboard.settings.preferences.language.description')}
         header={t('common.language')}
         icon={<LocalLanguage24Regular />}
+      />
+
+      <SettingsCard
+        action={<Dropdown
+          aria-label={t('dashboard.settings.preferences.timezone.title')}
+          onOptionSelect={(_, data) => {
+            if (data.optionValue === undefined) return;
+            const zone = data.optionValue;
+            setDraft(current => ({
+              ...current,
+              timezone: zone === 'browser' ? null : zone,
+            }));
+          }}
+          selectedOptions={[draft.timezone ?? 'browser']}
+          value={timezoneLabel}
+        >
+          <Option text={browserZoneLabel} value="browser">{browserZoneLabel}</Option>
+          {timeZones.map(zone => <Option key={zone} text={zone} value={zone}>{zone}</Option>)}
+        </Dropdown>}
+        description={t('dashboard.settings.preferences.timezone.description')}
+        header={t('dashboard.settings.preferences.timezone.title')}
+        icon={<Clock24Regular />}
       />
     </div>
 

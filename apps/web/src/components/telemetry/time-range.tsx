@@ -4,6 +4,8 @@ import { fluentComponents } from '../../fluent';
 import { useTranslation } from '../../i18n/translation';
 import { calendarDate, parseCalendarDate } from '../../lib/calendar-date';
 import { numericDate } from '../../lib/format-time';
+import { useTimeZone } from '../../lib/use-timezone';
+import { timeZoneDateString } from '../../lib/zoned-time';
 import { sameDashboardRange, type DashboardPreset, type DashboardRange } from '../charts/dashboard-time';
 import { CalendarRange, type CalendarRangeSelection } from '../ui/calendar-range';
 import { ChoiceGroup } from '../ui/choice-group';
@@ -19,10 +21,12 @@ export function TelemetryTimeRange({ addressOf, ariaLabel, loadedAt, onChange, o
   range: DashboardRange;
 }) {
   const { t } = useTranslation();
+  const timeZone = useTimeZone();
   const popupId = useId();
+  const loadedDate = timeZone === undefined ? calendarDate(new Date(loadedAt)) : timeZoneDateString(loadedAt, timeZone);
   const [draft, setDraft] = useState<CalendarRangeSelection>(typeof range === 'string' ? { start: null, end: null } : range);
   const [editing, setEditing] = useState(false);
-  const [session, setSession] = useState({ serial: 0, date: typeof range === 'string' ? calendarDate(new Date(loadedAt)) : range.start });
+  const [session, setSession] = useState({ serial: 0, date: typeof range === 'string' ? loadedDate : range.start });
   const [anchor, setAnchor] = useState<HTMLElement | null>(null);
   const groupRef = useRef<HTMLDivElement>(null);
   const surfaceRef = useRef<HTMLDivElement>(null);
@@ -41,7 +45,7 @@ export function TelemetryTimeRange({ addressOf, ariaLabel, loadedAt, onChange, o
     if (editingRef.current) return;
     const selection = typeof range === 'string' ? { start: null, end: null } : range;
     setDraft(selection);
-    setSession(current => ({ serial: current.serial + 1, date: typeof range === 'string' ? calendarDate(new Date(loadedAt)) : range.start }));
+    setSession(current => ({ serial: current.serial + 1, date: typeof range === 'string' ? loadedDate : range.start }));
     editingRef.current = true;
     setEditing(true);
     onEditingChange(true);

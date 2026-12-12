@@ -44,6 +44,7 @@ import { fluentComponents } from '../fluent';
 import { dateTime } from '../lib/format-time';
 import { useEntryRewrite } from '../lib/page-navigation';
 import { useLocale } from '../lib/use-locale';
+import { storedTimeZone, useTimeZone } from '../lib/use-timezone';
 import { usageUpstreamDimensionValue } from '@floway-dev/protocols/browser';
 import { ALL_PROVIDER_KINDS, type UpstreamProviderKind } from '@floway-dev/provider/browser';
 
@@ -202,7 +203,7 @@ export default function DashboardProvidersUpstreams({ loaderData }: Route.Compon
     const requested = queryRef.current;
     const [next, readings] = await Promise.all([
       loadPageData(signal),
-      requested.upstreamId === null ? Promise.resolve(null) : loadUpstreamTelemetry(requested, Date.now(), signal),
+      requested.upstreamId === null ? Promise.resolve(null) : loadUpstreamTelemetry(requested, Date.now(), signal, storedTimeZone()),
     ]);
     if (signal.aborted) return;
     setData(current => ({
@@ -688,6 +689,7 @@ function ModelStatus({
 }) {
   const { t } = useTranslation();
   const locale = useLocale();
+  const timeZone = useTimeZone();
   const cacheStatus = record.modelsCache.lastError
     ? 'failed'
     : record.modelsCache.fetchedAt === null ? 'empty' : 'ready';
@@ -695,10 +697,10 @@ function ModelStatus({
   const cacheDetail = record.modelsCache.lastError
     ? t('dashboard.upstreams.cache.failedDetail', {
         message: modelErrorExcerpt(record.modelsCache.lastError.message, MODEL_ERROR_TOOLTIP_LENGTH),
-        time: dateTime(record.modelsCache.lastError.at, locale),
+        time: dateTime(record.modelsCache.lastError.at, locale, timeZone),
       })
     : record.modelsCache.fetchedAt !== null
-      ? t('dashboard.upstreams.cache.readyDetail', { time: dateTime(record.modelsCache.fetchedAt, locale) })
+      ? t('dashboard.upstreams.cache.readyDetail', { time: dateTime(record.modelsCache.fetchedAt, locale, timeZone) })
       : t('dashboard.upstreams.cache.emptyDetail');
   // A disabled upstream's cache freshness is a statement about the past, so the
   // tooltip says the upstream is off before it says when it last refreshed.

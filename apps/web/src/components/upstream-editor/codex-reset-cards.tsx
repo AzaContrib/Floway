@@ -7,6 +7,7 @@ import { useTranslation } from '../../i18n/translation';
 import { dateTime } from '../../lib/format-time';
 import { useLocale } from '../../lib/use-locale';
 import { useNow } from '../../lib/use-now';
+import { useTimeZone } from '../../lib/use-timezone';
 import { ConfirmDialog } from '../ui/confirm-dialog';
 import { OutcomeMessageBar } from '../ui/outcome-message-bar';
 import { Panel } from '../ui/panel';
@@ -43,6 +44,7 @@ export function CodexResetCards({ onQuotaReset, record }: {
 }) {
   const { t } = useTranslation();
   const locale = useLocale();
+  const timeZone = useTimeZone();
   const now = useNow(WALL_CLOCK_REFRESH_MS);
   const [cards, setCards] = useState<CodexRateLimitResetCredits | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -149,10 +151,10 @@ export function CodexResetCards({ onQuotaReset, record }: {
           </Button>
         </div>
         <div className="flex flex-wrap justify-between gap-x-4 gap-y-1">
-          <Text size={200} className="text-fui-fg3">{t('dashboard.upstreamEditor.codex.resetCards.granted', { time: dateTime(credit.granted_at, locale) })}</Text>
+          <Text size={200} className="text-fui-fg3">{t('dashboard.upstreamEditor.codex.resetCards.granted', { time: dateTime(credit.granted_at, locale, timeZone) })}</Text>
           <Text size={200} className="ml-auto text-right text-fui-fg3">{credit.expires_at === null
             ? t('dashboard.upstreamEditor.codex.resetCards.noExpiry')
-            : t('dashboard.upstreamEditor.codex.resetCards.expires', { time: dateTime(credit.expires_at, locale) })}</Text>
+            : t('dashboard.upstreamEditor.codex.resetCards.expires', { time: dateTime(credit.expires_at, locale, timeZone) })}</Text>
         </div>
       </Panel>;
     })}

@@ -6,6 +6,7 @@ import { useTranslation } from '../../i18n/translation';
 import { formatUsdNumber } from '../../lib/decimal-display';
 import { numericDate } from '../../lib/format-time';
 import { useLocale } from '../../lib/use-locale';
+import { useTimeZone } from '../../lib/use-timezone';
 import { AssumedChartHover } from '../charts/assumed-hover';
 import { ChartCalloutPopover } from '../charts/callout-popover';
 import { ChartCalloutTable } from '../charts/callout-table';
@@ -44,6 +45,7 @@ const metricAxis = (values: readonly number[], unit: UpstreamMetricUnit) => {
 
 function MetricsCallout({ active, coordinate, label, payload, element, formatters, pointerStore }: TooltipContentProps & { element: HTMLElement; formatters: Record<UpstreamMetricUnit, (value: number) => string>; pointerStore: ChartHoverPointerStore }) {
   const { t } = useTranslation();
+  const timeZone = useTimeZone();
   if (!active || coordinate === undefined) return null;
   const target = {
     getBoundingClientRect: () => {
@@ -57,7 +59,7 @@ function MetricsCallout({ active, coordinate, label, payload, element, formatter
     <ChartCalloutTable
       columns={[{ key: 'value', label: t('dashboard.upstreamMetrics.value') }]}
       rows={payload.map(value => ({ key: value.graphicalItemId, label: value.name, color: value.color!, values: [formatters[value.unit as UpstreamMetricUnit](value.value as number)] }))}
-      title={formatAxisDate(new Date(Number(label)))}
+      title={formatAxisDate(new Date(Number(label)), timeZone)}
     />
   </ChartCalloutPopover>;
 }
@@ -65,6 +67,7 @@ function MetricsCallout({ active, coordinate, label, payload, element, formatter
 export function UpstreamMetricsChartSection({ chart, start, end }: { chart: UpstreamMetricsChart; start: number; end: number }) {
   const { t } = useTranslation();
   const locale = useLocale();
+  const timeZone = useTimeZone();
   const frameStyles = useChartFrame();
   const [visibilityOverrides, setVisibilityOverrides] = useState<Map<string, boolean>>(() => new Map());
   const hidden = useMemo(() => new Set(chart.entries
@@ -136,7 +139,7 @@ export function UpstreamMetricsChartSection({ chart, start, end }: { chart: Upst
             interval="preserveStartEnd"
             scale="time"
             tick={chartTickStyle}
-            tickFormatter={value => plotWidth < 240 ? numericDate(new Date(value)) : formatAxisDate(new Date(value))}
+            tickFormatter={value => plotWidth < 240 ? numericDate(new Date(value), false, timeZone) : formatAxisDate(new Date(value), timeZone)}
             tickLine={false}
             ticks={Array.from({ length: tickCount }, (_, index) => start + (end - start) * index / (tickCount - 1))}
             type="number"
@@ -200,7 +203,7 @@ export function UpstreamMetricsChartSection({ chart, start, end }: { chart: Upst
           if (rows.length === 0) return null;
           const x = chartMargins.left + (row.timestamp - start) / (end - start) * plotWidth;
           return <AssumedChartHover bottom={chartMargins.bottom} element={element} pointerStore={linkedHover.pointerStore} top={chartMargins.top} x={x}>
-            <ChartCalloutTable columns={[{ key: 'value', label: t('dashboard.upstreamMetrics.value') }]} rows={rows} title={formatAxisDate(new Date(row.timestamp))} />
+            <ChartCalloutTable columns={[{ key: 'value', label: t('dashboard.upstreamMetrics.value') }]} rows={rows} title={formatAxisDate(new Date(row.timestamp), timeZone)} />
           </AssumedChartHover>;
         };
         return <>

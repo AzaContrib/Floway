@@ -7,6 +7,7 @@ import { useTranslation } from '../../i18n/translation';
 import { dateTime, shortDate } from '../../lib/format-time';
 import { useLocale } from '../../lib/use-locale';
 import { useUserPreferences } from '../../lib/use-preferences';
+import { useTimeZone } from '../../lib/use-timezone';
 import { SECTION_STACK_CLASS } from '../ui/layout';
 import { OutcomeMessageBar } from '../ui/outcome-message-bar';
 import { ResourceListActions } from '../ui/resource-list';
@@ -21,6 +22,7 @@ export function CopilotQuotaCard({ readOnly = false, record }: { readOnly?: bool
   const { t } = useTranslation();
   const preferences = useUserPreferences();
   const locale = useLocale();
+  const timeZone = useTimeZone();
   // A manual refresh is persisted server-side too; the local copy only avoids
   // re-fetching the record to display it. The persisted snapshot is whatever
   // source saw the seat last -- the data plane harvests one from every upstream
@@ -48,7 +50,7 @@ export function CopilotQuotaCard({ readOnly = false, record }: { readOnly?: bool
   }, [record]));
 
   // `reset_at` is an instant, but always a day boundary.
-  const resets = quota?.reset_at == null ? null : shortDate(quota.reset_at, locale);
+  const resets = quota?.reset_at == null ? null : shortDate(quota.reset_at, locale, timeZone);
 
   return <section className={SECTION_STACK_CLASS}>
     <SectionHeader level={3} title={t('dashboard.upstreamEditor.copilot.quota.title')} actions={!readOnly &&
@@ -87,7 +89,7 @@ export function CopilotQuotaCard({ readOnly = false, record }: { readOnly?: bool
         {t('dashboard.upstreamEditor.copilot.quota.resets', { date: resets })}
       </Text>}
       <Text size={200} className="text-fui-fg3">
-        {t('dashboard.upstreamEditor.copilot.quota.observed', { time: dateTime(quota.observed_at, locale) })}
+        {t('dashboard.upstreamEditor.copilot.quota.observed', { time: dateTime(quota.observed_at, locale, timeZone) })}
       </Text>
     </div>}
 

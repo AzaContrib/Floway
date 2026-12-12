@@ -6,6 +6,7 @@ import { fluentComponents } from '../../fluent';
 import { useTranslation } from '../../i18n/translation';
 import { dateTime, shortDate } from '../../lib/format-time';
 import { useLocale } from '../../lib/use-locale';
+import { useTimeZone } from '../../lib/use-timezone';
 import { GroupMemberships } from '../groups/memberships';
 import { ResourceListEmptyState } from '../ui/resource-list';
 import { ScrollArea } from '../ui/scroll-area';
@@ -42,6 +43,7 @@ export function UsersTable({
 }) {
   const { t } = useTranslation();
   const locale = useLocale();
+  const timeZone = useTimeZone();
 
   if (users.length === 0) {
     return <ResourceListEmptyState>{t('dashboard.users.empty')}</ResourceListEmptyState>;
@@ -66,8 +68,8 @@ export function UsersTable({
               <TableRow key={user.id}>
                 <TableCell><button aria-description={user.isAdmin ? t('dashboard.users.role.admin') : undefined} aria-label={user.username} className="winui-focus-rect floway-identity-action" disabled={disabled} onClick={() => onEdit(user)} type="button"><UserIdentity isAdmin={user.isAdmin} username={user.username} /></button></TableCell>
                 <TableCell className="whitespace-nowrap">
-                  <Tooltip content={dateTime(user.createdAt, locale)} relationship="description">
-                    <time className="winui-focus-rect floway-control-label whitespace-nowrap" dateTime={user.createdAt} tabIndex={0}>{shortDate(user.createdAt, locale)}</time>
+                  <Tooltip content={dateTime(user.createdAt, locale, timeZone)} relationship="description">
+                    <time className="winui-focus-rect floway-control-label whitespace-nowrap" dateTime={user.createdAt} tabIndex={0}>{shortDate(user.createdAt, locale, timeZone)}</time>
                   </Tooltip>
                 </TableCell>
                 <TableCell><GroupMemberships groups={groupsByUser.get(user.id)!} /></TableCell>

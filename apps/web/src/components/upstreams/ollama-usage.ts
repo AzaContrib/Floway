@@ -34,8 +34,8 @@ export const readWindows = (included: OllamaAccountUsage['included']) => include
 export const includedCreditsUsed = (included: Extract<OllamaAccountUsage['included'], { kind: 'credits' }>): number =>
   included.allowanceUsd - included.balanceUsd;
 
-export const includedCreditsHint = (included: Extract<OllamaAccountUsage['included'], { kind: 'credits' }>, t: TFunction, locale: string): string =>
-  t('dashboard.upstreamEditor.ollama.usage.usedCreditsHint', { from: shortDate(included.from, locale), until: shortDate(included.until, locale) });
+export const includedCreditsHint = (included: Extract<OllamaAccountUsage['included'], { kind: 'credits' }>, t: TFunction, locale: string, timeZone?: string): string =>
+  t('dashboard.upstreamEditor.ollama.usage.usedCreditsHint', { from: shortDate(included.from, locale, timeZone), until: shortDate(included.until, locale, timeZone) });
 
 export const activityRangeDays = (range: string): number => {
   if (range === '24h') return 1;
@@ -44,8 +44,8 @@ export const activityRangeDays = (range: string): number => {
   return Number(days[1]);
 };
 
-export const activityCostHint = (activity: OllamaAccountUsage['activity'], t: TFunction, locale: string): string =>
-  t(activity.scope === 'self' ? 'dashboard.upstreams.signals.costRangeSelf' : 'dashboard.upstreams.signals.costRange', { from: shortDate(activity.from, locale), until: shortDate(activity.until, locale) });
+export const activityCostHint = (activity: OllamaAccountUsage['activity'], t: TFunction, locale: string, timeZone?: string): string =>
+  t(activity.scope === 'self' ? 'dashboard.upstreams.signals.costRangeSelf' : 'dashboard.upstreams.signals.costRange', { from: shortDate(activity.from, locale, timeZone), until: shortDate(activity.until, locale, timeZone) });
 
 export const activityCostText = (amount: number): string =>
   `${amount < 0 ? '-' : ''}${formatUsd(parseNonNegativeDecimalString(String(Math.abs(amount))))}`;

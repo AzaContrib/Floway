@@ -219,6 +219,11 @@ const en = {
             description: 'Language used by the dashboard',
             browser: 'Follow browser',
           },
+          timezone: {
+            title: 'Time zone',
+            description: 'Zone used for times shown in the dashboard',
+            browser: 'Follow browser',
+          },
           save: 'Save preferences',
           saved: 'Preferences saved.',
         },

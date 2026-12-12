@@ -21,7 +21,7 @@ import { accessPrincipalSchema, accessRecordInputSchema, accessTargetScopeSchema
 import { normalizeDisabledPublicModelIds, normalizeEnabledPublicModelIds, normalizeModelFilterMode } from '../repo/disabled-public-models.ts';
 import { CUSTOM_API_KEY_MAX_LENGTH, KEY_SOURCES } from '../shared/api-key-tokens.ts';
 import { RETENTION_MAX_SECONDS, SECONDS_PER_DAY } from '../shared/retention.ts';
-import { isTelemetryBucketGranularity, kindForEndpoints, MODEL_KINDS, parseNonNegativeDecimalString, QUOTA_DISPLAYS, RERANK_PROTOCOLS, SUPPORTED_LANGUAGES, tokenUsageUnattributedUserId, type TelemetryBucketGranularity } from '@floway-dev/protocols/common';
+import { canonicalTimeZone, isTelemetryBucketGranularity, kindForEndpoints, MODEL_KINDS, parseNonNegativeDecimalString, QUOTA_DISPLAYS, RERANK_PROTOCOLS, SUPPORTED_LANGUAGES, tokenUsageUnattributedUserId, type TelemetryBucketGranularity } from '@floway-dev/protocols/common';
 import { type FlagOverrides, MODEL_PREFIX_MAX_LENGTH, MODEL_PREFIX_REGEX, parseFlagOverridesWire, UPSTREAM_HUE_DEGREES } from '@floway-dev/provider';
 
 // --- shared atoms ---
@@ -303,8 +303,11 @@ export const changeOwnPasswordBody = z.object({
 export const updateOwnPreferencesBody = z.object({
   quotaDisplay: z.enum(QUOTA_DISPLAYS).optional(),
   language: z.enum(SUPPORTED_LANGUAGES).nullable().optional(),
-}).refine(body => body.quotaDisplay !== undefined || body.language !== undefined, {
-  error: 'Provide quotaDisplay or language',
+  timezone: z.string().nullable().optional().refine(value => value === undefined || value === null || canonicalTimeZone(value) !== null, {
+    error: 'timezone must be an IANA time zone or null',
+  }),
+}).refine(body => body.quotaDisplay !== undefined || body.language !== undefined || body.timezone !== undefined, {
+  error: 'Provide quotaDisplay, language, or timezone',
 });
 
 // --- api keys ---

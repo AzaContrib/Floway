@@ -12,6 +12,7 @@ import { useTranslation } from '../../i18n/translation';
 import { errorMessage } from '../../lib/error-message';
 import { dateTime } from '../../lib/format-time';
 import { useLocale } from '../../lib/use-locale';
+import { useTimeZone } from '../../lib/use-timezone';
 import { Input, Textarea } from '../ui/fluent-form-controls';
 import { OutcomeMessageBar } from '../ui/outcome-message-bar';
 import { SecretInput } from '../ui/secret-input';
@@ -54,6 +55,7 @@ export function CodexImportForm({ hasAccount, onImported, record }: {
 }) {
   const { t } = useTranslation();
   const locale = useLocale();
+  const timeZone = useTimeZone();
   const { getValues } = useFormContext<UpstreamEditorValues>();
   const values = useWatch<UpstreamEditorValues>() as UpstreamEditorValues;
 
@@ -143,7 +145,7 @@ export function CodexImportForm({ hasAccount, onImported, record }: {
 
   const candidateExpiry = (candidate: PreviewCandidate): string => candidate.expiresAt === null
     ? t('dashboard.upstreamEditor.codex.expiryUnknown')
-    : t('dashboard.upstreamEditor.codex.expires', { time: dateTime(new Date(candidate.expiresAt).toISOString(), locale) });
+    : t('dashboard.upstreamEditor.codex.expires', { time: dateTime(new Date(candidate.expiresAt).toISOString(), locale, timeZone) });
 
   return <>
     <TabList aria-label={t('dashboard.upstreamEditor.oauth.importMethod')} selectedValue={tab} onTabSelect={(_, data) => { setTab(String(data.value)); setError(null); }}>

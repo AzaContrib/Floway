@@ -75,5 +75,5 @@ export const buildPerformanceChart = (
   };
 };
 
-export const performanceBuckets = (range: PerformanceRange, now: number): ChartBucket[] =>
-  dashboardBucketFrames(range, now).map(frame => ({ ...frame, label: formatBucketInterval(frame) }));
+export const performanceBuckets = (range: PerformanceRange, now: number, timeZone?: string): ChartBucket[] =>
+  dashboardBucketFrames(range, now, timeZone).map(frame => ({ ...frame, label: formatBucketInterval(frame, timeZone) }));

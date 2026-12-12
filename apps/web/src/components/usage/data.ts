@@ -49,8 +49,9 @@ export const buildUsageOverviewQuery = (
   groupBy: UsageGroupBy,
   filters: UsageFilters,
   nowMs: number,
+  timeZone?: string,
 ): Record<string, string | string[]> => ({
-  ...dashboardRangeQuery(range, nowMs),
+  ...dashboardRangeQuery(range, nowMs, timeZone),
   group_by: groupBy,
   filter_model: filters.model,
   filter_upstream: filters.upstream,
@@ -58,8 +59,8 @@ export const buildUsageOverviewQuery = (
   filter_key_id: filters.keyId,
 });
 
-export const loadUsageOverview = async (range: UsageRange, groupBy: UsageGroupBy, filters: UsageFilters, loadedAt: number, signal?: AbortSignal): Promise<ApiResult<UsageOverviewResponse>> => {
-  const query = buildUsageOverviewQuery(range, groupBy, filters, loadedAt);
+export const loadUsageOverview = async (range: UsageRange, groupBy: UsageGroupBy, filters: UsageFilters, loadedAt: number, signal?: AbortSignal, timeZone?: string): Promise<ApiResult<UsageOverviewResponse>> => {
+  const query = buildUsageOverviewQuery(range, groupBy, filters, loadedAt, timeZone);
   const result = await callApi(() => api.api['token-usage'].overview.$get({ query }, { init: { signal } }));
   return result.error ? result : { data: usageOverviewForDisplay(result.data) };
 };
@@ -72,8 +73,9 @@ export const loadUsagePageData = async (
   loadedAt: number,
   signal?: AbortSignal,
   knownAuditableUserIds?: readonly number[],
+  timeZone?: string,
 ) => {
-  const { start, end } = dashboardRangeQuery(range, loadedAt);
+  const { start, end } = dashboardRangeQuery(range, loadedAt, timeZone);
   const searchViewFor = (ids: readonly number[] | undefined): SearchUsageView => ids?.some(id => String(id) !== currentUserId)
     ? 'all-by-user'
     : 'self-by-key';
@@ -86,7 +88,7 @@ export const loadUsagePageData = async (
   let usageResult;
   let searchResult;
   if (knownAuditableUserIds === undefined) {
-    usageResult = await loadUsageOverview(range, groupBy, filters, loadedAt, signal);
+    usageResult = await loadUsageOverview(range, groupBy, filters, loadedAt, signal, timeZone);
     searchView = searchViewFor(usageResult.data?.auditableUserIds);
     searchResult = await loadSearch(searchView);
   } else {

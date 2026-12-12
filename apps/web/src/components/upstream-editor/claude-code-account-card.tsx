@@ -6,6 +6,7 @@ import { dateTime, relativeTime } from '../../lib/format-time';
 import { useLocale } from '../../lib/use-locale';
 import { useNow } from '../../lib/use-now';
 import { useUserPreferences } from '../../lib/use-preferences';
+import { useTimeZone } from '../../lib/use-timezone';
 import { StatusBadge } from '../ui/status-badge';
 import { TruncationTooltip } from '../ui/truncation-tooltip';
 import { shortAccountId } from '../upstreams/account-id';
@@ -37,6 +38,7 @@ export function ClaudeCodeAccountCard({ onRefreshQuota, probing, readOnly = fals
   const { t } = useTranslation();
   const preferences = useUserPreferences();
   const locale = useLocale();
+  const timeZone = useTimeZone();
   const now = useNow(WALL_CLOCK_REFRESH_MS);
   const account = record.config.accounts[0];
   const lookup = findCredential(record);
@@ -105,10 +107,10 @@ export function ClaudeCodeAccountCard({ onRefreshQuota, probing, readOnly = fals
           right={row.status && <Text size={200} className="text-fui-fg3">{row.status}</Text>}
           footer={<div className="flex flex-wrap items-baseline justify-between gap-x-3">
             {row.resetAt && <Text size={200} className="text-fui-fg3">
-              {t('dashboard.upstreamEditor.claudeCode.resetsAt', { time: dateTime(row.resetAt, locale) })}
+              {t('dashboard.upstreamEditor.claudeCode.resetsAt', { time: dateTime(row.resetAt, locale, timeZone) })}
             </Text>}
             <Text size={200} className="text-fui-fg3">
-              {t('dashboard.upstreamEditor.claudeCode.observed', { time: dateTime(row.fetchedAt, locale) })}
+              {t('dashboard.upstreamEditor.claudeCode.observed', { time: dateTime(row.fetchedAt, locale, timeZone) })}
             </Text>
           </div>}
         />;
@@ -143,10 +145,10 @@ export function ClaudeCodeAccountCard({ onRefreshQuota, probing, readOnly = fals
 
     <div className="flex flex-wrap gap-x-4 gap-y-1 border-0 border-t border-solid border-fui-divider pt-3">
       {credential?.stateUpdatedAt && <Text size={200} className="text-fui-fg3">
-        {t('dashboard.upstreamEditor.claudeCode.stateUpdated', { time: dateTime(credential.stateUpdatedAt, locale) })}
+        {t('dashboard.upstreamEditor.claudeCode.stateUpdated', { time: dateTime(credential.stateUpdatedAt, locale, timeZone) })}
       </Text>}
       {accessTokenExpiresAt !== null && <Text size={200} className="text-fui-fg3">
-        {t('dashboard.upstreamEditor.claudeCode.tokenExpires', { time: relativeTime(accessTokenExpiresAt, locale, { now }) ?? dateTime(accessTokenExpiresAt, locale) })}
+        {t('dashboard.upstreamEditor.claudeCode.tokenExpires', { time: relativeTime(accessTokenExpiresAt, locale, { now }) ?? dateTime(accessTokenExpiresAt, locale, timeZone) })}
       </Text>}
     </div>
   </section>;

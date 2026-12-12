@@ -19,9 +19,10 @@ import type { BillingMetric, DecimalString } from '@floway-dev/protocols/browser
 export const dashboardBuckets = (
   range: UsageRange,
   nowMs: number,
+  timeZone?: string,
 ): ChartBucket[] => {
-  return dashboardBucketFrames(range, nowMs)
-    .map(frame => ({ ...frame, label: formatBucketInterval(frame) }));
+  return dashboardBucketFrames(range, nowMs, timeZone)
+    .map(frame => ({ ...frame, label: formatBucketInterval(frame, timeZone) }));
 };
 
 export const buildTokenChart = ({
@@ -111,16 +112,18 @@ export const buildSearchChart = ({
   search,
   range,
   buckets,
+  timeZone,
 }: {
   search: SearchUsageResponse;
   range: UsageRange;
   buckets: ChartBucket[];
+  timeZone?: string;
 }): SearchChartModel => {
   const groups = new Map<string, Map<string, number>>();
   const presentGroups = new Set<string>();
   const providers = new Set<string>();
   const bucketKeys = new Set(buckets.map(bucket => bucket.key));
-  const bucketForHour = dashboardBucketMapper(range, 0);
+  const bucketForHour = dashboardBucketMapper(range, 0, timeZone);
   const meta = new Map<string, { name?: string; createdAt?: string }>();
   for (const key of search.keys) meta.set(key.id, { name: key.name, createdAt: key.createdAt });
 

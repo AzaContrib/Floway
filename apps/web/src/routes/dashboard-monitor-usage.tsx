@@ -30,6 +30,7 @@ import { parseUsageUrlState, serializeUsageUrlState, type UsageUrlState } from '
 import { formatCount } from '../lib/format-number';
 import { useEntryRewrite } from '../lib/page-navigation';
 import { useLocale } from '../lib/use-locale';
+import { storedTimeZone, useTimeZone } from '../lib/use-timezone';
 
 type LoaderData = Awaited<ReturnType<typeof loadUsagePageData>> & {
   currentUserId: string;
@@ -47,7 +48,7 @@ export async function clientLoader({ request }: Route.ClientLoaderArgs): Promise
   });
   const loadedAt = Date.now();
   return {
-    ...await loadUsagePageData(String(user.id), parsed.range, scoped.groupBy, scoped.filters, loadedAt),
+    ...await loadUsagePageData(String(user.id), parsed.range, scoped.groupBy, scoped.filters, loadedAt, undefined, undefined, storedTimeZone()),
     currentUserId: String(user.id),
     loadedAt,
     state: { ...parsed, ...scoped },
@@ -75,6 +76,7 @@ export default function DashboardMonitorUsage({ loaderData }: Route.ComponentPro
   const [error, setError] = useState<GlobalError | null>(loaderData.error);
   const auditableUserIdsRef = useRef(loaderData.usage?.auditableUserIds ?? [Number(loaderData.currentUserId)]);
   const locale = useLocale();
+  const timeZone = useTimeZone();
   const identityContext = {
     currentUserId: loaderData.currentUserId,
     fallbackGroup: 'model' as const,
@@ -83,7 +85,7 @@ export default function DashboardMonitorUsage({ loaderData }: Route.ComponentPro
 
   const reload = useCallback(async (signal: AbortSignal, { background, requestedAt }: { background: boolean; requestedAt: number }) => {
     if (!background) setError(null);
-    const next = await loadUsagePageData(loaderData.currentUserId, query.range, query.groupBy, query.filters, requestedAt, signal, auditableUserIdsRef.current);
+    const next = await loadUsagePageData(loaderData.currentUserId, query.range, query.groupBy, query.filters, requestedAt, signal, auditableUserIdsRef.current, timeZone);
     if (signal.aborted) return false;
     if (next.usage === null) {
       setError(next.error);
@@ -95,7 +97,7 @@ export default function DashboardMonitorUsage({ loaderData }: Route.ComponentPro
     setUpstreams(next.upstreams);
     setError(next.error);
     return true;
-  }, [loaderData.currentUserId, query]);
+  }, [loaderData.currentUserId, query, timeZone]);
 
   const onQueryCommit = useCallback((previous: typeof query, next: typeof query) => {
     if (previous.groupBy !== next.groupBy) setHiddenSeries(new Set());
@@ -119,14 +121,14 @@ export default function DashboardMonitorUsage({ loaderData }: Route.ComponentPro
   }, [rewrite, setSearchParams, urlState]);
   const addressOf = (patch: Partial<UsageUrlState>) => `?${serializeUsageUrlState({ ...urlState, ...patch })}`;
 
-  const buckets = useMemo(() => dashboardBuckets(loadedQuery.range, loadedAt), [loadedAt, loadedQuery.range]);
+  const buckets = useMemo(() => dashboardBuckets(loadedQuery.range, loadedAt, timeZone), [loadedAt, loadedQuery.range, timeZone]);
   const availableDimensions = useMemo(() => usage === null ? null : usageDimensions({
     usage, upstreams,
     currentUserId: loaderData.currentUserId, t,
   }), [loaderData.currentUserId, t, upstreams, usage]);
   const searchChart = useMemo(
-    () => search && buildSearchChart({ search, range: loadedQuery.range, buckets }),
-    [buckets, loadedQuery.range, search],
+    () => search && buildSearchChart({ search, range: loadedQuery.range, buckets, timeZone }),
+    [buckets, loadedQuery.range, search, timeZone],
   );
   // Recorded search traffic stays visible after the operator turns search off.
   // A failed fetch does not establish that there was no search traffic.

@@ -19,6 +19,7 @@ export {
   DEFAULT_LANGUAGE,
   QUOTA_DISPLAYS,
   SUPPORTED_LANGUAGES,
+  canonicalTimeZone,
   defaultUserPreferences,
 } from './common/preferences.ts';
 

@@ -28,11 +28,11 @@ export type UpstreamTelemetryQuery = {
   filters: UsageFilters;
 };
 
-export const loadUpstreamTelemetry = async (query: UpstreamTelemetryQuery, loadedAt: number, signal: AbortSignal): Promise<ApiResult<UpstreamTelemetryData>> => {
+export const loadUpstreamTelemetry = async (query: UpstreamTelemetryQuery, loadedAt: number, signal: AbortSignal, timeZone?: string): Promise<ApiResult<UpstreamTelemetryData>> => {
   if (query.upstreamId === null) throw new TypeError('Upstream telemetry requires an upstream ID');
   const [usage, metrics] = await Promise.all([
-    loadUsageOverview(query.range, query.groupBy, query.filters, loadedAt, signal),
-    loadUpstreamMetrics(query.upstreamId, query.range, loadedAt, signal),
+    loadUsageOverview(query.range, query.groupBy, query.filters, loadedAt, signal, timeZone),
+    loadUpstreamMetrics(query.upstreamId, query.range, loadedAt, signal, timeZone),
   ]);
   if (usage.error) return { error: usage.error };
   if (metrics.error) return { error: metrics.error };

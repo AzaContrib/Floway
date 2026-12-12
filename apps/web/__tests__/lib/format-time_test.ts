@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { dateTime, formatDate, formatDateParts, relativeTime, shortDate } from '../../src/lib/format-time';
+import { dateTime, formatDate, formatDateParts, numericDateTime, relativeTime, shortDate } from '../../src/lib/format-time';
 import { NO_READING } from '../../src/lib/no-reading';
 
 // A fixed instant, read as both an ISO string and an epoch reading. The
@@ -33,6 +33,19 @@ describe('absolute timestamps', () => {
     expect(shortDate(INSTANT_ISO, 'zh-Hans')).toMatch(/^\d{4}\/\d{2}\/\d{2}$/);
     expect(shortDate(INSTANT_ISO, 'zh-Hans')).not.toMatch(/[年月日]/);
     expect(shortDate(INSTANT_ISO, 'en')).toMatch(/^[A-Z][a-z]{2} \d{1,2}, \d{4}$/);
+  });
+
+  it('reads the same instant in the chosen zone, whatever the machine zone', () => {
+    expect(dateTime(INSTANT_ISO, 'en', 'Asia/Singapore')).toContain('8:00:00 PM');
+    expect(dateTime(INSTANT_ISO, 'en', 'America/New_York')).toContain('7:00:00 AM');
+    expect(numericDateTime(new Date(INSTANT_ISO), 'Asia/Kathmandu')).toBe('01/15 17:45');
+  });
+
+  it('reads a Chinese date in the chosen zone, including a crossed midnight', () => {
+    const earlyUtc = '2024-01-15T02:00:00.000Z';
+    expect(shortDate(earlyUtc, 'zh-Hans', 'Asia/Singapore')).toBe('2024/01/15');
+    expect(shortDate(earlyUtc, 'zh-Hans', 'America/New_York')).toBe('2024/01/14');
+    expect(dateTime(earlyUtc, 'zh-Hans', 'America/New_York')).toBe('2024/01/14 21:00:00');
   });
 });
 

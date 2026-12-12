@@ -1,6 +1,6 @@
 import { afterEach, expect, test, vi } from 'vitest';
 
-import { chartTickValues, dashboardBucketFrames, dashboardBucketMapper, dashboardGranularity, dashboardInterval, dashboardRangeIsCurrent, formatAxisDate, formatBucketInterval, parseDashboardRange, serializeDashboardRange } from '../../../src/components/charts/dashboard-time';
+import { chartTickValues, dashboardBucketFrames, dashboardBucketMapper, dashboardGranularity, dashboardInterval, dashboardRangeIsCurrent, dashboardRangeQuery, formatAxisDate, formatBucketInterval, parseDashboardRange, serializeDashboardRange } from '../../../src/components/charts/dashboard-time';
 import { calendarDate } from '../../../src/lib/calendar-date';
 
 afterEach(() => vi.unstubAllEnvs());
@@ -145,4 +145,31 @@ test('telemetry axes and tooltips share local numeric dates and 24-hour times', 
   expect(formatBucketInterval(frame)).toBe('09/01 00:00 - 08:00');
   const nextDay = new Date(2026, 8, 2, 0);
   expect(formatBucketInterval({ ...frame, end: nextDay.getTime() })).toBe('09/01 00:00 - 09/02 00:00');
+});
+
+test('a chosen fractional-offset zone clips the interval to its midnight', () => {
+  const frames = dashboardBucketFrames({ start: '2026-01-15', end: '2026-01-15' }, 0, 'Asia/Kathmandu');
+  expect(frames).toHaveLength(24);
+  expect(frames[0]!.start).toBe(Date.UTC(2026, 0, 14, 19));
+  expect(formatBucketInterval(frames[0]!, 'Asia/Kathmandu')).toBe('01/15 00:45 - 01:45');
+
+  const query = dashboardRangeQuery({ start: '2026-01-01', end: '2026-01-30' }, Date.UTC(2026, 0, 15), 'Asia/Kathmandu');
+  expect(query.timezone).toBe('Asia/Kathmandu');
+  expect(query.timezone_offset_minutes).toBe('-345');
+});
+
+test('a chosen zone keeps DST day boundaries in that zone', () => {
+  const frames = dashboardBucketFrames({ start: '2026-03-01', end: '2026-03-30' }, 0, 'America/New_York');
+  expect(frames).toHaveLength(30);
+  expect(frames[7]!.key).toBe('2026-03-08');
+  expect(frames[7]!.start).toBe(Date.UTC(2026, 2, 8, 5));
+  expect(frames[7]!.end).toBe(Date.UTC(2026, 2, 9, 4));
+});
+
+test('a chosen zone decides which civil date is today and how axes read', () => {
+  const now = Date.UTC(2026, 0, 15, 2);
+  const range = { start: '2026-01-15', end: '2026-01-15' };
+  expect(dashboardRangeIsCurrent(range, now, 'Asia/Kathmandu')).toBe(true);
+  expect(dashboardRangeIsCurrent(range, now, 'America/New_York')).toBe(false);
+  expect(formatAxisDate(new Date(Date.UTC(2026, 0, 15, 12)), 'Asia/Singapore')).toBe('01/15 20:00');
 });

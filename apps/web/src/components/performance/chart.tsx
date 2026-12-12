@@ -8,6 +8,7 @@ import { useTranslation } from '../../i18n/translation';
 import { formatDuration } from '../../lib/format-duration';
 import { formatTokenRate } from '../../lib/format-number';
 import { useLocale } from '../../lib/use-locale';
+import { useTimeZone } from '../../lib/use-timezone';
 import { ChartCalloutTable } from '../charts/callout-table';
 import { chartTickValues, formatAxisDate, formatCalloutTitle } from '../charts/dashboard-time';
 import { useChartFrame } from '../charts/frame-styles';
@@ -56,6 +57,7 @@ function PerformanceChart({ chart, hidden }: { chart: PerformancePlot; hidden: S
   const chartStyles = usePerformanceChartStyles();
   const chartRootStyles = useChartFrame();
   const locale = useLocale();
+  const timeZone = useTimeZone();
   const formatter = chart.metric === 'ttft'
     ? (value: number) => formatDuration(value, locale)
     : formatTokenRate;
@@ -69,12 +71,12 @@ function PerformanceChart({ chart, hidden }: { chart: PerformancePlot; hidden: S
         data={props}
         details={chart.details.get(props.x instanceof Date ? props.x.getTime() : Number(props.x))}
         entryByLegend={entryByLegend}
-        title={formatCalloutTitle(props.x, labelByTime, locale)}
-      />, [chart.details, entryByLegend, labelByTime, locale]);
+        title={formatCalloutTitle(props.x, labelByTime, locale, timeZone)}
+      />, [chart.details, entryByLegend, labelByTime, locale, timeZone]);
 
   return <ChartHost className={chartStyles.root} emptyText={t('dashboard.performance.empty')} hasData={Boolean(visibleData.lineChartData?.length)}>
     {({ element, size }) => <>
-      <LineChart styles={chartRootStyles} customDateTimeFormatter={formatAxisDate} data={visibleData} enablePerfOptimization height={size.height} hideLegend margins={chartMargins} onRenderCalloutPerStack={callout} tickValues={chartTickValues(chart.buckets).map(bucket => bucket.date)} width={size.width} xAxistickSize={-Math.max(0, size.height - chartMargins.top - chartMargins.bottom)} yAxisTickFormat={(value: number) => labelledOnLogAxis(value) ? formatter(value) : ''} yMaxValue={values.length ? Math.max(...values) : undefined} yMinValue={values.length ? Math.min(...values) : undefined} yScaleType="log" />
+      <LineChart styles={chartRootStyles} customDateTimeFormatter={date => formatAxisDate(date, timeZone)} data={visibleData} enablePerfOptimization height={size.height} hideLegend margins={chartMargins} onRenderCalloutPerStack={callout} tickValues={chartTickValues(chart.buckets).map(bucket => bucket.date)} width={size.width} xAxistickSize={-Math.max(0, size.height - chartMargins.top - chartMargins.bottom)} yAxisTickFormat={(value: number) => labelledOnLogAxis(value) ? formatter(value) : ''} yMaxValue={values.length ? Math.max(...values) : undefined} yMinValue={values.length ? Math.min(...values) : undefined} yScaleType="log" />
       <FluentChartPointMarkers data={visibleData} element={element} form="line" />
     </>}
   </ChartHost>;
