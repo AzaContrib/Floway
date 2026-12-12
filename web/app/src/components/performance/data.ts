@@ -26,8 +26,8 @@ import { type ChartSectionOther, OTHER_SERIES_COLOR, OTHER_SERIES_ID, otherSerie
 
 export type PerformanceQuery = { range: PerformanceRange; groupBy: PerformanceGroupBy; filters: PerformanceFilters };
 
-export const buildPerformanceQuery = (query: PerformanceQuery, dimension: PerformanceGroupBy, now: number) => ({
-  ...dashboardFixedRangeQuery(query.range, now),
+export const buildPerformanceQuery = (query: PerformanceQuery, dimension: PerformanceGroupBy, now: number, timeZone?: string) => ({
+  ...dashboardFixedRangeQuery(query.range, now, timeZone),
   format: 'buckets' as const, group_by: query.groupBy, dimension,
   filter_model: query.filters.model, filter_upstream: query.filters.upstream, filter_operation: query.filters.operation,
   filter_runtime_location: query.filters.runtimeLocation, filter_user_id: query.filters.userId, filter_key_id: query.filters.keyId,
@@ -88,8 +88,8 @@ export const createPerformanceLoader = (initial?: PerformanceDataset) => {
       ? dataset : undefined;
   };
   return {
-    load(query: PerformanceQuery, dimension: PerformanceGroupBy, now: number, scopeKey?: string): Promise<ApiResult<PerformanceDataset>> {
-      const request = buildPerformanceQuery(query, dimension, now);
+    load(query: PerformanceQuery, dimension: PerformanceGroupBy, now: number, scopeKey?: string, timeZone?: string): Promise<ApiResult<PerformanceDataset>> {
+      const request = buildPerformanceQuery(query, dimension, now, timeZone);
       const previous = cachedFor(dimension, scopeKey);
       const key = JSON.stringify([queryKey(request), request.start, request.end, scopeKey]);
       const flight = pending.get(dimension);
@@ -109,9 +109,9 @@ export const createPerformanceLoader = (initial?: PerformanceDataset) => {
       pending.set(dimension, { key, promise });
       return promise;
     },
-    get(query: PerformanceQuery, dimension: PerformanceGroupBy, now: number, scopeKey?: string): PerformanceDataset | undefined {
+    get(query: PerformanceQuery, dimension: PerformanceGroupBy, now: number, scopeKey?: string, timeZone?: string): PerformanceDataset | undefined {
       const previous = cachedFor(dimension, scopeKey);
-      const request = buildPerformanceQuery(query, dimension, now);
+      const request = buildPerformanceQuery(query, dimension, now, timeZone);
       return reusable(previous, request) ? previous : undefined;
     },
   };

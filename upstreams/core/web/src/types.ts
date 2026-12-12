@@ -92,6 +92,7 @@ export interface UpstreamSignalBuildContext {
   readonly locale: string;
   readonly now: number;
   readonly quotaDisplay: QuotaDisplay;
+  readonly timeZone?: string | undefined;
 }
 
 export type ModelValidationField =

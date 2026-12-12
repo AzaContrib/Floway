@@ -18,8 +18,8 @@ export const upstreamMetricsStep = (start: number, end: number): number => {
   return minutes === undefined ? Math.ceil(span / POINT_BUDGET / DAY_MS) * DAY_MS : minutes * MINUTE_MS;
 };
 
-export const loadUpstreamMetrics = async (upstreamId: string, range: DashboardRange, now: number, signal?: AbortSignal) => {
-  const { start, end } = upstreamMetricsInterval(range, now);
+export const loadUpstreamMetrics = async (upstreamId: string, range: DashboardRange, now: number, signal?: AbortSignal, timeZone?: string) => {
+  const { start, end } = upstreamMetricsInterval(range, now, timeZone);
   const step = upstreamMetricsStep(start, end);
   return await callApi(() => api.api['upstream-metrics'].$get({ query: { upstream_id: upstreamId, start, end, step } }, abortOptions(signal)));
 };

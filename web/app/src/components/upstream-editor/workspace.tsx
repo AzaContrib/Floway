@@ -15,6 +15,7 @@ import { useSearchParams } from 'react-router';
 
 import type { UpstreamRecord } from '../../api/types';
 import { useTranslation } from '../../i18n/translation';
+import { useTimeZone } from '../../lib/use-timezone';
 import { upstreamWebRegistry } from '../../upstreams';
 import { MODEL_ERROR_EDITOR_LENGTH, modelErrorExcerpt } from '../upstreams/model-error';
 import type { ModelListingFailure, ModelRow, UpstreamEditLevel, UpstreamEditorValues } from './data';
@@ -566,6 +567,7 @@ function ModelsWorkspace({ detailSection, discovered, editableModels, modelSelec
 function ModelsCacheStatus({ cache }: { cache: UpstreamRecord['modelsCache'] }) {
   const { t } = useTranslation();
   const locale = useLocale();
+  const timeZone = useTimeZone();
   const now = useNow(10_000);
   const { copy, outcomeFor } = useCopyToClipboard();
   const copyLabel = useCopyLabel();
@@ -575,11 +577,11 @@ function ModelsCacheStatus({ cache }: { cache: UpstreamRecord['modelsCache'] }) 
     : now - cache.fetchedAt < 10_000
       ? t('models.editor.cacheFetchedNow')
       : t('models.editor.cacheFetched', {
-          time: relativeTime(cache.fetchedAt, locale, { now }) ?? dateTime(cache.fetchedAt, locale),
+          time: relativeTime(cache.fetchedAt, locale, { now }) ?? dateTime(cache.fetchedAt, locale, timeZone),
         });
   const detail = lastError
-    ? t('models.editor.cacheErrorDetail', { message: modelErrorExcerpt(lastError.message, MODEL_ERROR_EDITOR_LENGTH), time: dateTime(lastError.at, locale) })
-    : cache.fetchedAt === null ? label : dateTime(cache.fetchedAt, locale);
+    ? t('models.editor.cacheErrorDetail', { message: modelErrorExcerpt(lastError.message, MODEL_ERROR_EDITOR_LENGTH), time: dateTime(lastError.at, locale, timeZone) })
+    : cache.fetchedAt === null ? label : dateTime(cache.fetchedAt, locale, timeZone);
   return <span className="inline-flex items-center gap-1">
     <Tooltip content={detail} relationship="description">
       <span className="winui-focus-rect inline-flex items-center gap-1 text-fui-fg2" tabIndex={0}>

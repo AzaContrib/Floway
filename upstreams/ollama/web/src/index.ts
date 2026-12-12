@@ -46,7 +46,7 @@ export const ollamaWebRegistration = defineUpstreamWebRegistration<OllamaRecord>
   // so its address is the whole identity.
   formatSummary: (record, t) => record.state?.account?.email ?? (record.config.baseUrl || t('upstreamVendors.ollama.summary')),
   formatPlanLabel: planLabel,
-  buildSignals: (record, { locale, quotaDisplay, t }) => {
+  buildSignals: (record, { locale, quotaDisplay, t, timeZone }) => {
     const probe = record.state?.usageProbe ?? null;
     const observation = probe?.observation ?? null;
     if (observation === null) return [];
@@ -72,7 +72,7 @@ export const ollamaWebRegistration = defineUpstreamWebRegistration<OllamaRecord>
         percent,
         value: shownPercent(t, percent, quotaDisplay),
         label: `${activityCostText(quotaDisplay === 'used' ? used : included.balanceUsd)} / ${activityCostText(included.allowanceUsd)}`,
-        detail: detailText([includedCreditsHint(included, t, locale), t('upstreamVendors.ollama.editor.usage.resets', { time: dateTime(included.until, locale) })]),
+        detail: detailText([includedCreditsHint(included, t, locale, timeZone), t('upstreamVendors.ollama.editor.usage.resets', { time: dateTime(included.until, locale, timeZone) })]),
       });
       return signals;
     }
@@ -84,7 +84,7 @@ export const ollamaWebRegistration = defineUpstreamWebRegistration<OllamaRecord>
         percent: null,
         value: activityCostText(cost.usageUsd),
         label: null,
-        detail: activityCostHint(cost, t, locale),
+        detail: activityCostHint(cost, t, locale, timeZone),
       });
     }
     return signals;

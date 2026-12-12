@@ -31,7 +31,7 @@ export const kimiCodeWebRegistration = defineUpstreamWebRegistration<KimiCodeRec
     return account ? kimiCodeAccountName(account) : t(`upstreamVendors.kimi-code.editor.regions.${record.config.region}`);
   },
   formatPlanLabel: kimiCodePlanLabel,
-  buildSignals: (record, { locale, quotaDisplay, t }) => {
+  buildSignals: (record, { locale, quotaDisplay, t, timeZone }) => {
     const observation = record.state?.usageProbe?.observation ?? null;
     if (observation === null) return [];
     return readKimiCodeWindows(readKimiCodeUsage(observation.data)).map(window => {
@@ -45,7 +45,7 @@ export const kimiCodeWebRegistration = defineUpstreamWebRegistration<KimiCodeRec
         percent: window.percent,
         value: shownPercent(t, window.percent, quotaDisplay),
         label,
-        detail: meterDetail(t, label, window.percent, quotaDisplay, window.resetsAt, observation.fetchedAt, locale),
+        detail: meterDetail(t, label, window.percent, quotaDisplay, window.resetsAt, observation.fetchedAt, locale, timeZone),
       };
     });
   },

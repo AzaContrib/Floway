@@ -2,7 +2,7 @@ import { useCallback, useState } from 'react';
 
 import { copilotApi, copilotQuota, copilotQuotaName, type CopilotQuotaSnapshot, type CopilotRecord, formatBucketAmount, readBuckets, shownBuckets } from './quota';
 import { useTranslation } from './translation';
-import { QuotaProgressRow, useQuotaDisplay } from '@floway-dev/upstream-web';
+import { QuotaProgressRow, useQuotaDisplay, useTimeZone } from '@floway-dev/upstream-web';
 import { useLocale } from '@floway-dev/web-i18n';
 import { callApi, dateTime, shortDate } from '@floway-dev/web-lib';
 import { OutcomeMessageBar, ResourceListActions, SECTION_STACK_CLASS, SectionHeader, useRefresh } from '@floway-dev/web-ui';
@@ -17,6 +17,7 @@ export function CopilotQuotaCard({ readOnly = false, record }: {
   const { t } = useTranslation();
   const quotaDisplay = useQuotaDisplay();
   const locale = useLocale();
+  const timeZone = useTimeZone();
   // A manual refresh is persisted server-side too; the local copy only avoids
   // re-fetching the record to display it. The persisted snapshot is whatever
   // source saw the seat last -- the data plane harvests one from every upstream
@@ -44,7 +45,7 @@ export function CopilotQuotaCard({ readOnly = false, record }: {
   }, [record]));
 
   // `reset_at` is an instant, but always a day boundary.
-  const resets = quota?.reset_at == null ? null : shortDate(quota.reset_at, locale);
+  const resets = quota?.reset_at == null ? null : shortDate(quota.reset_at, locale, timeZone);
 
   return <section className={SECTION_STACK_CLASS}>
     <SectionHeader level={3} title={t('upstreamVendors.copilot.editor.quota.title')} actions={!readOnly &&
@@ -83,7 +84,7 @@ export function CopilotQuotaCard({ readOnly = false, record }: {
         {t('upstreamVendors.copilot.editor.quota.resets', { date: resets })}
       </Text>}
       <Text size={200} className="text-fui-fg3">
-        {t('upstreamVendors.copilot.editor.quota.observed', { time: dateTime(quota.observed_at, locale) })}
+        {t('upstreamVendors.copilot.editor.quota.observed', { time: dateTime(quota.observed_at, locale, timeZone) })}
       </Text>
     </div>}
 

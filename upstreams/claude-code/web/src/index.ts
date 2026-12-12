@@ -43,7 +43,7 @@ export const claudeCodeWebRegistration = defineUpstreamWebRegistration<ClaudeCod
     const account = record.config.accounts[0];
     return account ? claudeCodePlanLabel(account) : null;
   },
-  buildSignals: (record, { locale, now, quotaDisplay, t }) => {
+  buildSignals: (record, { locale, now, quotaDisplay, t, timeZone }) => {
     const lookup = findCredential(record);
     const credential = lookup.kind === 'present' ? lookup.credential : null;
     const windows: UpstreamSignal[] = quotaWindows(credential).map(row => {
@@ -56,12 +56,12 @@ export const claudeCodeWebRegistration = defineUpstreamWebRegistration<ClaudeCod
         percent: row.percent,
         value: shownPercent(t, row.percent, quotaDisplay),
         label,
-        detail: meterDetail(t, label, row.percent, quotaDisplay, row.resetAt, row.fetchedAt, locale),
+        detail: meterDetail(t, label, row.percent, quotaDisplay, row.resetAt, row.fetchedAt, locale, timeZone),
       };
     });
 
     const until = rateLimitedUntil(credential?.quotaSnapshot, now);
-    return until === null ? windows : windows.concat(blockedSignal(until, t, locale, now));
+    return until === null ? windows : windows.concat(blockedSignal(until, t, locale, now, timeZone));
   },
   usageRefreshRequirement: (_config, state) => ({
     disabled: !state.accounts.some(account => account.tokenKind === 'oauth'),

@@ -77,9 +77,14 @@ export const createUpstreamWebTestTranslator = (
 };
 
 let currentTestQuotaDisplay: QuotaDisplay = 'remaining';
+let currentTestTimeZone: string | undefined;
 
 export const setTestQuotaDisplay = (value: QuotaDisplay): void => {
   currentTestQuotaDisplay = value;
+};
+
+export const setTestTimeZone = (value: string | undefined): void => {
+  currentTestTimeZone = value;
 };
 
 export const setupUpstreamWebTestEnv = ({
@@ -95,6 +100,7 @@ export const setupUpstreamWebTestEnv = ({
   initUpstreamWebRuntime({
     fetch: (input, init) => globalThis.fetch(input, init),
     useQuotaDisplay: () => currentTestQuotaDisplay,
+    useTimeZone: () => currentTestTimeZone,
   });
   registerUpstreamWebRegistrations([registration]);
   initTestI18n({

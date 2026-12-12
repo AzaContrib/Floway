@@ -6,7 +6,7 @@ import {
   telemetryHourBucketSizes,
   telemetryHourKey,
 } from '@floway-dev/gateway-contracts';
-import { calendarDate, nextCalendarDate, parseCalendarDate, validateCalendarRange, type CalendarDateRange, numericDateTime, numericTime } from '@floway-dev/web-lib';
+import { calendarDate, nextCalendarDate, parseCalendarDate, validateCalendarRange, timeZoneDateString, timeZoneParts, zonedEpochMs, type CalendarDateRange, type ZoneDateTimeParts, numericDateTime, numericTime } from '@floway-dev/web-lib';
 
 export type DashboardPreset = 'today' | '7d' | '30d';
 export type DashboardRange = DashboardPreset | CalendarDateRange;
@@ -21,6 +21,28 @@ export interface DashboardBucketFrame {
 
 export interface ChartBucket extends DashboardBucketFrame { label: string }
 
+// Wall-clock fields can be added in a UTC vessel, where overflow (hour 25,
+// day 32) rolls over on its own; converting the vessel back through
+// `zonedEpochMs` lands the reading in the target zone. Only the zoned paths
+// below pay for this — an unset preference keeps the browser-zone setters.
+const zonedFromUtcVessel = (ms: number, timeZone: string): number => {
+  const vessel = new Date(ms);
+  const parts: ZoneDateTimeParts = {
+    year: vessel.getUTCFullYear(),
+    month: vessel.getUTCMonth() + 1,
+    day: vessel.getUTCDate(),
+    hour: vessel.getUTCHours(),
+    minute: vessel.getUTCMinutes(),
+    second: vessel.getUTCSeconds(),
+  };
+  return zonedEpochMs(parts, timeZone);
+};
+
+const zonedMidnight = (date: string, timeZone: string): number => {
+  const [year, month, day] = date.split('-').map(Number);
+  return zonedEpochMs({ year: year!, month: month!, day: day!, hour: 0, minute: 0, second: 0 }, timeZone);
+};
+
 const local4hStart = (date: Date) => {
   const aligned = new Date(date);
   aligned.setHours(aligned.getHours() - aligned.getHours() % 4, 0, 0, 0);
@@ -29,9 +51,15 @@ const local4hStart = (date: Date) => {
 const AUTO_BUCKET_TARGET = 48;
 const AUTO_GRANULARITIES: DashboardGranularity[] = [...Object.keys(telemetryHourBucketSizes) as Array<keyof typeof telemetryHourBucketSizes>, 'day'];
 
-export const dashboardInterval = (range: DashboardRange, nowMs: number): { start: number; end: number } => {
+export const dashboardInterval = (range: DashboardRange, nowMs: number, timeZone?: string): { start: number; end: number } => {
   if (typeof range !== 'string') {
     validateCalendarRange(range);
+    if (timeZone !== undefined) {
+      return {
+        start: Math.ceil(zonedMidnight(range.start, timeZone) / TELEMETRY_HOUR_MS) * TELEMETRY_HOUR_MS,
+        end: Math.ceil(zonedMidnight(nextCalendarDate(range.end), timeZone) / TELEMETRY_HOUR_MS) * TELEMETRY_HOUR_MS,
+      };
+    }
     return {
       start: Math.ceil(parseCalendarDate(range.start).getTime() / TELEMETRY_HOUR_MS) * TELEMETRY_HOUR_MS,
       end: Math.ceil(parseCalendarDate(nextCalendarDate(range.end)).getTime() / TELEMETRY_HOUR_MS) * TELEMETRY_HOUR_MS,
@@ -39,6 +67,13 @@ export const dashboardInterval = (range: DashboardRange, nowMs: number): { start
   }
   const end = Math.floor(nowMs / TELEMETRY_HOUR_MS) * TELEMETRY_HOUR_MS + TELEMETRY_HOUR_MS;
   if (range === 'today') return { start: end - 24 * TELEMETRY_HOUR_MS, end };
+  if (timeZone !== undefined) {
+    const parts = timeZoneParts(nowMs, timeZone);
+    const startWall = range === '7d'
+      ? Date.UTC(parts.year, parts.month - 1, parts.day, parts.hour - parts.hour % 4 - 41 * 4)
+      : Date.UTC(parts.year, parts.month - 1, parts.day - 29);
+    return { start: Math.ceil(zonedFromUtcVessel(startWall, timeZone) / TELEMETRY_HOUR_MS) * TELEMETRY_HOUR_MS, end };
+  }
   const start = range === '7d' ? local4hStart(new Date(nowMs)) : new Date(nowMs);
   if (range === '7d') start.setHours(start.getHours() - 41 * 4);
   else {
@@ -48,9 +83,9 @@ export const dashboardInterval = (range: DashboardRange, nowMs: number): { start
   return { start: Math.ceil(start.getTime() / TELEMETRY_HOUR_MS) * TELEMETRY_HOUR_MS, end };
 };
 
-export const dashboardRangeIsCurrent = (range: DashboardRange, nowMs: number): boolean => {
+export const dashboardRangeIsCurrent = (range: DashboardRange, nowMs: number, timeZone?: string): boolean => {
   if (typeof range === 'string') return true;
-  const today = calendarDate(new Date(nowMs));
+  const today = timeZone === undefined ? calendarDate(new Date(nowMs)) : timeZoneDateString(nowMs, timeZone);
   return range.start <= today && today <= range.end;
 };
 
@@ -62,8 +97,8 @@ export const sameDashboardRange = (left: DashboardRange, right: DashboardRange):
 const presetGranularity = (range: DashboardPreset): DashboardGranularity =>
   range === 'today' ? 'hour' : range === '7d' ? '4h' : 'day';
 
-export const dashboardFixedRangeQuery = (range: DashboardRange, nowMs: number) => {
-  const { start, end } = dashboardInterval(range, nowMs);
+export const dashboardFixedRangeQuery = (range: DashboardRange, nowMs: number, timeZone?: string) => {
+  const { start, end } = dashboardInterval(range, nowMs, timeZone);
   const hours = (end - start) / TELEMETRY_HOUR_MS;
   const bucket: DashboardGranularity = typeof range === 'string'
     ? presetGranularity(range)
@@ -72,8 +107,8 @@ export const dashboardFixedRangeQuery = (range: DashboardRange, nowMs: number) =
   return { start: telemetryHourKey(start), end: telemetryHourKey(end), bucket };
 };
 
-export const dashboardFixedBucketFrames = (range: DashboardRange, nowMs: number): DashboardBucketFrame[] => {
-  const query = dashboardFixedRangeQuery(range, nowMs);
+export const dashboardFixedBucketFrames = (range: DashboardRange, nowMs: number, timeZone?: string): DashboardBucketFrame[] => {
+  const query = dashboardFixedRangeQuery(range, nowMs, timeZone);
   const width = telemetryBucketHours(query.bucket) * TELEMETRY_HOUR_MS;
   const end = parseTelemetryHour(query.end);
   const frames: DashboardBucketFrame[] = [];
@@ -104,11 +139,14 @@ export const serializeDashboardRange = (search: URLSearchParams, range: Dashboar
   }
 };
 
-const formatBucketInterval = (frame: DashboardBucketFrame): string => {
+const formatBucketInterval = (frame: DashboardBucketFrame, timeZone?: string): string => {
   const start = new Date(frame.start);
   const end = new Date(frame.end);
-  return `${numericDateTime(start)} - ${calendarDate(start) === calendarDate(end) ? numericTime(end) : numericDateTime(end)}`;
+  const sameDay = timeZone === undefined
+    ? calendarDate(start) === calendarDate(end)
+    : timeZoneDateString(frame.start, timeZone) === timeZoneDateString(frame.end, timeZone);
+  return `${numericDateTime(start, timeZone)} - ${sameDay ? numericTime(end, timeZone) : numericDateTime(end, timeZone)}`;
 };
 
-export const dashboardChartBuckets = (range: DashboardRange, nowMs: number): ChartBucket[] =>
-  dashboardFixedBucketFrames(range, nowMs).map(frame => ({ ...frame, label: formatBucketInterval(frame) }));
+export const dashboardChartBuckets = (range: DashboardRange, nowMs: number, timeZone?: string): ChartBucket[] =>
+  dashboardFixedBucketFrames(range, nowMs, timeZone).map(frame => ({ ...frame, label: formatBucketInterval(frame, timeZone) }));

@@ -20,6 +20,7 @@ import { UpstreamTelemetryRow, loadUpstreamTelemetry, type UpstreamTelemetryData
 import { UpstreamBadge } from '../components/upstreams/upstream-kind-badge';
 import { createUsageOverviewLoader } from '../components/usage/data';
 import { type TFunction, useTranslation } from '../i18n/translation';
+import { storedTimeZone, useTimeZone } from '../lib/use-timezone';
 import { upstreamWebRegistry } from '../upstreams';
 import type { Route } from './+types/dashboard-providers-upstreams';
 import { useDashboardOutletContext } from './dashboard';
@@ -245,7 +246,7 @@ export default function DashboardProvidersUpstreams({ loaderData }: Route.Compon
     const requested = queryRef.current;
     const [next, readings] = await Promise.all([
       loadPageData(signal),
-      requested.upstreamId === null ? Promise.resolve(null) : loadUpstreamTelemetry(requested, Date.now(), signal, loadUsageOverview),
+      requested.upstreamId === null ? Promise.resolve(null) : loadUpstreamTelemetry(requested, Date.now(), signal, loadUsageOverview, storedTimeZone()),
     ]);
     if (signal.aborted) return;
     setData(current => ({
@@ -720,6 +721,7 @@ function ModelStatus({
 }) {
   const { t } = useTranslation();
   const locale = useLocale();
+  const timeZone = useTimeZone();
   const healthy = count !== null && count > 0 && !record.modelsCache.lastError;
   const warningLabel = record.modelsCache.lastError
     ? t('upstreams.cache.failed')
@@ -729,10 +731,10 @@ function ModelStatus({
   const cacheDetail = record.modelsCache.lastError
     ? t('upstreams.cache.failedDetail', {
         message: modelErrorExcerpt(record.modelsCache.lastError.message, MODEL_ERROR_TOOLTIP_LENGTH),
-        time: dateTime(record.modelsCache.lastError.at, locale),
+        time: dateTime(record.modelsCache.lastError.at, locale, timeZone),
       })
     : record.modelsCache.fetchedAt !== null
-      ? t('upstreams.cache.readyDetail', { time: dateTime(record.modelsCache.fetchedAt, locale) })
+      ? t('upstreams.cache.readyDetail', { time: dateTime(record.modelsCache.fetchedAt, locale, timeZone) })
       : t('upstreams.cache.emptyDetail');
   // A disabled upstream's cache freshness is a statement about the past, so the
   // tooltip says the upstream is off before it says when it last refreshed.

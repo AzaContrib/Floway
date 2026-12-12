@@ -27,8 +27,9 @@ export const buildUsageOverviewQuery = (
   groupBy: UsageGroupBy,
   filters: UsageFilters,
   nowMs: number,
+  timeZone?: string,
 ) => ({
-  ...dashboardFixedRangeQuery(range, nowMs),
+  ...dashboardFixedRangeQuery(range, nowMs, timeZone),
   format: 'fixed-buckets' as const,
   group_by: groupBy,
   filter_model: filters.model,
@@ -39,7 +40,7 @@ export const buildUsageOverviewQuery = (
 
 export type UsageOverviewLoader = (
   range: UsageRange, groupBy: UsageGroupBy, filters: UsageFilters, loadedAt: number,
-  signal: AbortSignal,
+  signal: AbortSignal, timeZone?: string,
 ) => Promise<ApiResult<UsageOverviewResponse>>;
 
 type UsageOverviewQuery = ReturnType<typeof buildUsageOverviewQuery>;
@@ -59,8 +60,8 @@ const sameUsageQuery = (left: UsageOverviewQuery, right: UsageOverviewQuery): bo
 
 export const createUsageOverviewLoader = (): UsageOverviewLoader => {
   let latest: { query: UsageOverviewQuery; snapshot: TokenUsageOverviewResponse } | undefined;
-  return async (range, groupBy, filters, loadedAt, signal) => {
-    const query = buildUsageOverviewQuery(range, groupBy, filters, loadedAt);
+  return async (range, groupBy, filters, loadedAt, signal, timeZone) => {
+    const query = buildUsageOverviewQuery(range, groupBy, filters, loadedAt, timeZone);
     let previous = latest && sameUsageQuery(latest.query, query) ? latest.snapshot : undefined;
     const cursor = canContinueTelemetrySnapshot(previous, query) ? previous.cursor : undefined;
     const load = (cursor: string | undefined) => callApi(() => api.api['token-usage'].overview.$get({ query: cursor === undefined ? query : { ...query, cursor } }, { init: { signal } }));
@@ -88,8 +89,9 @@ export const loadUsagePageData = async (
   loadedAt: number,
   signal: AbortSignal,
   knownAuditableUserIds?: readonly number[],
+  timeZone?: string,
 ) => {
-  const { start, end } = dashboardFixedRangeQuery(range, loadedAt);
+  const { start, end } = dashboardFixedRangeQuery(range, loadedAt, timeZone);
   const searchViewFor = (ids: readonly number[] | undefined): SearchUsageView => ids?.some(id => String(id) !== currentUserId)
     ? 'all-by-user'
     : 'self-by-key';
@@ -102,12 +104,12 @@ export const loadUsagePageData = async (
   let usageResult;
   let searchResult;
   if (knownAuditableUserIds === undefined) {
-    usageResult = await loadUsageOverview(range, groupBy, filters, loadedAt, signal);
+    usageResult = await loadUsageOverview(range, groupBy, filters, loadedAt, signal, timeZone);
     searchView = searchViewFor(usageResult.data?.auditableUserIds);
     searchResult = await loadSearch(searchView);
   } else {
     [usageResult, searchResult] = await Promise.all([
-      loadUsageOverview(range, groupBy, filters, loadedAt, signal),
+      loadUsageOverview(range, groupBy, filters, loadedAt, signal, timeZone),
       loadSearch(searchView),
     ]);
     const currentSearchView = usageResult.data === undefined ? searchView : searchViewFor(usageResult.data.auditableUserIds);

@@ -3,6 +3,7 @@ import { useMemo, useState } from 'react';
 
 import type { ApiKey, UpstreamOption } from '../../api/types';
 import { type TFunction, useTranslation } from '../../i18n/translation';
+import { useTimeZone } from '../../lib/use-timezone';
 import { KeyIcon } from './key-icons';
 import { sortApiKeysByName } from '@floway-dev/gateway-contracts';
 import { useLocale } from '@floway-dev/web-i18n';
@@ -167,6 +168,7 @@ function ApiKeyCardRow({
   upstreams: UpstreamOption[];
 }) {
   const { t } = useTranslation();
+  const timeZone = useTimeZone();
   const styles = useStyles();
   const copyLabel = useCopyLabel();
   const dangerClasses = useDangerActionClasses();
@@ -177,7 +179,7 @@ function ApiKeyCardRow({
   const metaAddress = useRouteAddress(detailPath, undefined, slideForwardNavigation);
   const copyTag = `key-${apiKey.id}`;
   const upstreamsSummary = formatUpstreamsSummary(apiKey, upstreamById, t);
-  const lastUsedSummary = formatLastUsedSummary(apiKey, locale, now, t);
+  const lastUsedSummary = formatLastUsedSummary(apiKey, locale, now, t, timeZone);
   const tooltipContent = <ApiKeyMetaTooltip
     apiKey={apiKey}
     locale={locale}
@@ -275,6 +277,7 @@ function ApiKeyMetaTooltip({
   upstreams: UpstreamOption[];
 }) {
   const { t } = useTranslation();
+  const timeZone = useTimeZone();
   const styles = useStyles();
   const resolvedUpstreams = apiKey.upstream_ids === null
     ? upstreams.map(upstream => ({ id: upstream.id, name: upstream.name }))
@@ -296,11 +299,11 @@ function ApiKeyMetaTooltip({
     </div>
     <div className={styles.tooltipSection}>
       <Text size={200} weight="semibold">{t('apiKeys.list.tooltipLastUsed')}</Text>
-      <Text size={200}>{apiKey.last_used_at ? dateTime(apiKey.last_used_at, locale) : t('apiKeys.list.neverUsed')}</Text>
+      <Text size={200}>{apiKey.last_used_at ? dateTime(apiKey.last_used_at, locale, timeZone) : t('apiKeys.list.neverUsed')}</Text>
     </div>
     <div className={styles.tooltipSection}>
       <Text size={200} weight="semibold">{t('apiKeys.list.tooltipCreated')}</Text>
-      <Text size={200}>{dateTime(apiKey.created_at, locale)}</Text>
+      <Text size={200}>{dateTime(apiKey.created_at, locale, timeZone)}</Text>
     </div>
   </div>;
 }
@@ -326,8 +329,9 @@ const formatLastUsedSummary = (
   locale: string,
   now: number,
   t: TFunction,
+  timeZone?: string,
 ): string => {
   if (!key.last_used_at) return t('apiKeys.list.neverUsed');
   return relativeTime(key.last_used_at, locale, { now })
-    ?? t('apiKeys.list.usedOn', { date: shortDate(key.last_used_at, locale) });
+    ?? t('apiKeys.list.usedOn', { date: shortDate(key.last_used_at, locale, timeZone) });
 };

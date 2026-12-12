@@ -1,6 +1,7 @@
 import type { ChartProps } from '@fluentui/react-charts';
 
 import type { ChartBucket } from '../telemetry/dashboard-time';
+import { dashboardChartBuckets } from '../telemetry/dashboard-time';
 import { metricConfig, summaryFieldForMetric } from './metrics';
 import type { DisplayUsageRecord, SearchChartModel, SearchUsageResponse, TokenChartModel, TokenCounters, TokenSummary, UsageMetric, UsageRange } from './types';
 import { compareApiKeysByName, parseTelemetryHour } from '@floway-dev/gateway-contracts';
@@ -8,6 +9,12 @@ import type { BillingMetric, DecimalString } from '@floway-dev/pricing';
 import { areaSeries, hueForSeriesSlot, lineSeries, OTHER_SERIES_COLOR, OTHER_SERIES_ID, otherSeriesGroup, partitionSeriesForOther, stableSeriesHues, withUniqueSeriesLegends, type ChartSeries } from '@floway-dev/web-charts';
 import { decimalStringToPlottableNumber, sumDecimalStrings } from '@floway-dev/web-lib';
 import type { MultiselectOption } from '@floway-dev/web-ui';
+
+export const dashboardBuckets = (
+  range: UsageRange,
+  nowMs: number,
+  timeZone?: string,
+): ChartBucket[] => dashboardChartBuckets(range, nowMs, timeZone);
 
 export const buildTokenChart = ({
   records,

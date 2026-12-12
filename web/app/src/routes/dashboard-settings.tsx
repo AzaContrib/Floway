@@ -1,6 +1,6 @@
-import { DataUsage24Regular, Edit24Regular, LockClosed24Regular } from '@fluentui/react-icons';
+import { Clock24Regular, DataUsage24Regular, Edit24Regular, LockClosed24Regular } from '@fluentui/react-icons';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 import { useFetcher } from 'react-router';
 import { z } from 'zod';
@@ -20,6 +20,7 @@ import { requireDashboardSession } from './guards';
 import { resolveClientSettings, type UserPreferences } from '@floway-dev/gateway-contracts';
 import { QUOTA_DISPLAYS, type QuotaDisplay } from '@floway-dev/upstream-shared';
 import { browserLanguage, languageNames, normalizeLanguage, supportedLanguages } from '@floway-dev/web-i18n';
+import { browserTimeZone, supportedTimeZones } from '@floway-dev/web-lib';
 import { PageHeader, DialogShell, Dropdown, Input, SETTINGS_PAGE_CLASS, SETTINGS_SECTION_HEADER_CLASS, LocalLanguageZiIcon, OutcomeMessageBar, useOutcomeToasts, SectionHeader, SettingsCard, SettingsSwitch } from '@floway-dev/web-ui';
 import { getAltKeyLabel, syncUiTextEditorPreference } from '@floway-dev/web-ui-text-editor';
 import { fluentComponents } from '@floway-dev/web-winui';
@@ -137,11 +138,12 @@ export default function DashboardSettings({ loaderData }: Route.ComponentProps) 
   );
 }
 
-type AppearancePreferences = Pick<UserPreferences, 'quotaDisplay' | 'language'>;
+type AppearancePreferences = Pick<UserPreferences, 'quotaDisplay' | 'language' | 'timezone'>;
 
-const pickAppearancePreferences = ({ quotaDisplay, language }: UserPreferences): AppearancePreferences => ({
+const pickAppearancePreferences = ({ quotaDisplay, language, timezone }: UserPreferences): AppearancePreferences => ({
   quotaDisplay,
   language,
+  timezone,
 });
 
 // SettingsCard rows carry the choice; the save is one action for the group, as
@@ -156,7 +158,7 @@ function PreferencesSection() {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const dirty = draft.quotaDisplay !== saved.quotaDisplay || draft.language !== saved.language;
+  const dirty = draft.quotaDisplay !== saved.quotaDisplay || draft.language !== saved.language || draft.timezone !== saved.timezone;
 
   const save = async () => {
     // Nothing to send, so the button answers a press without a request rather
@@ -184,6 +186,10 @@ function PreferencesSection() {
     used: t('settings.account.preferences.quotaDisplay.used'),
   };
   const languageLabel = draft.language === null ? t('settings.account.preferences.language.browser') : languageNames[draft.language];
+  const timeZones = useMemo(() => supportedTimeZones([saved.timezone]), [saved.timezone]);
+  const browserZone = useMemo(() => browserTimeZone(), []);
+  const browserZoneLabel = `${t('settings.account.preferences.timezone.browser')} (${browserZone})`;
+  const timezoneLabel = draft.timezone ?? browserZoneLabel;
 
   return <>
     <div className="grid gap-1">
@@ -225,6 +231,28 @@ function PreferencesSection() {
         </Dropdown>}
         header={t('common.language')}
         icon={<LocalLanguageZiIcon />}
+      />
+
+      <SettingsCard
+        action={<Dropdown
+          aria-label={t('settings.account.preferences.timezone.title')}
+          onOptionSelect={(_, data) => {
+            if (data.optionValue === undefined) return;
+            const zone = data.optionValue;
+            setDraft(current => ({
+              ...current,
+              timezone: zone === 'browser' ? null : zone,
+            }));
+          }}
+          selectedOptions={[draft.timezone ?? 'browser']}
+          value={timezoneLabel}
+        >
+          <Option text={browserZoneLabel} value="browser">{browserZoneLabel}</Option>
+          {timeZones.map(zone => <Option key={zone} text={zone} value={zone}>{zone}</Option>)}
+        </Dropdown>}
+        description={t('settings.account.preferences.timezone.description')}
+        header={t('settings.account.preferences.timezone.title')}
+        icon={<Clock24Regular />}
       />
     </div>
 

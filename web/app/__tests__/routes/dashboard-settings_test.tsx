@@ -73,8 +73,25 @@ describe('preference form', () => {
     const url = new URL(request[0], 'http://localhost');
     expect(url.pathname).toBe('/api/users/me/preferences');
     expect(request[1].method).toBe('PATCH');
-    expect(JSON.parse(String(request[1].body))).toEqual({ quotaDisplay: 'used', language: null });
+    expect(JSON.parse(String(request[1].body))).toEqual({ quotaDisplay: 'used', language: null, timezone: null });
     expect(reload).not.toHaveBeenCalled();
+  });
+
+  it('saves a chosen time zone only after the operator submits it', async () => {
+    const fetch = vi.fn(async () => Response.json({ preferences: { ...defaultUserPreferences, timezone: 'Asia/Singapore' } }));
+    vi.stubGlobal('fetch', fetch);
+    renderPage();
+
+    fireEvent.click(screen.getByRole('combobox', { name: 'Time zone' }));
+    fireEvent.click(await screen.findByRole('option', { name: 'Asia/Singapore' }));
+    expect(useAuthStore.getState().session!.user.preferences.timezone).toBeNull();
+    expect(fetch).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Save preferences' }));
+    await waitFor(() => expect(useAuthStore.getState().session!.user.preferences.timezone).toBe('Asia/Singapore'));
+
+    const request = fetch.mock.calls[0] as unknown as [string, RequestInit];
+    expect(JSON.parse(String(request[1].body))).toEqual({ quotaDisplay: 'remaining', language: null, timezone: 'Asia/Singapore' });
   });
 
   it('omits a description on Language and places Client settings between Security and Developer', () => {

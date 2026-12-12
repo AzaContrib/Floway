@@ -3,7 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { chatgptApi, chatgptResetCreditIsUsable, type ChatGPTRecord } from './account';
 import { useTranslation } from './translation';
 import type { ChatGPTRateLimitResetCredit, ChatGPTRateLimitResetCredits } from '@floway-dev/upstream-chatgpt-control-plane';
-import { WALL_CLOCK_REFRESH_MS } from '@floway-dev/upstream-web';
+import { useTimeZone, WALL_CLOCK_REFRESH_MS } from '@floway-dev/upstream-web';
 import { useLocale } from '@floway-dev/web-i18n';
 import { callApi, dateTime, useNow } from '@floway-dev/web-lib';
 import { ConfirmDialog, OutcomeMessageBar, ResourceListActions, SectionHeader, useDialogInvocation, useRefresh } from '@floway-dev/web-ui';
@@ -35,6 +35,7 @@ export function ChatGPTResetCards({ onQuotaReset, record }: {
 }) {
   const { t } = useTranslation();
   const locale = useLocale();
+  const timeZone = useTimeZone();
   const now = useNow(WALL_CLOCK_REFRESH_MS);
   const [cards, setCards] = useState<ChatGPTRateLimitResetCredits | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -144,10 +145,10 @@ export function ChatGPTResetCards({ onQuotaReset, record }: {
             </Button>
           </div>
           <div className="flex flex-wrap justify-between gap-x-4 gap-y-1">
-            <Text size={200} className="text-fui-fg3">{t('upstreamVendors.chatgpt.editor.resetCards.granted', { time: dateTime(credit.granted_at, locale) })}</Text>
+            <Text size={200} className="text-fui-fg3">{t('upstreamVendors.chatgpt.editor.resetCards.granted', { time: dateTime(credit.granted_at, locale, timeZone) })}</Text>
             <Text size={200} className="ml-auto text-right text-fui-fg3">{credit.expires_at === null
               ? t('upstreamVendors.chatgpt.editor.resetCards.noExpiry')
-              : t('upstreamVendors.chatgpt.editor.resetCards.expires', { time: dateTime(credit.expires_at, locale) })}</Text>
+              : t('upstreamVendors.chatgpt.editor.resetCards.expires', { time: dateTime(credit.expires_at, locale, timeZone) })}</Text>
           </div>
         </li>;
       })}

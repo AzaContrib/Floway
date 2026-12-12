@@ -130,6 +130,7 @@ test('PATCH /api/users/me/preferences merges a partial update and clears languag
     uiTextEditor: false,
     mergeModelVariants: false,
     foldSmallSeries: false,
+    timezone: null,
   });
 
   const telemetry = await patchPreferences(adminSession, { mergeModelVariants: true, foldSmallSeries: true });
@@ -141,6 +142,7 @@ test('PATCH /api/users/me/preferences merges a partial update and clears languag
       uiTextEditor: false,
       mergeModelVariants: true,
       foldSmallSeries: true,
+      timezone: null,
     },
   });
 
@@ -152,5 +154,42 @@ test('PATCH /api/users/me/preferences merges a partial update and clears languag
     uiTextEditor: false,
     mergeModelVariants: true,
     foldSmallSeries: true,
+    timezone: null,
+  });
+});
+
+test('PATCH /api/users/me/preferences saves a time zone, clears it with null, and rejects an unknown zone', async () => {
+  const { adminSession, repo } = await setupAppTest();
+
+  const saved = await patchPreferences(adminSession, { timezone: 'Asia/Singapore' });
+  assertEquals(saved.status, 200);
+  expect(await repo.userPreferences.get(1)).toEqual({
+    quotaDisplay: 'remaining',
+    language: null,
+    uiTextEditor: false,
+    mergeModelVariants: false,
+    foldSmallSeries: false,
+    timezone: 'Asia/Singapore',
+  });
+
+  const cleared = await patchPreferences(adminSession, { timezone: null });
+  assertEquals(cleared.status, 200);
+  expect(await repo.userPreferences.get(1)).toEqual({
+    quotaDisplay: 'remaining',
+    language: null,
+    uiTextEditor: false,
+    mergeModelVariants: false,
+    foldSmallSeries: false,
+    timezone: null,
+  });
+
+  assertEquals((await patchPreferences(adminSession, { timezone: 'Not/AZone' })).status, 400);
+  expect(await repo.userPreferences.get(1)).toEqual({
+    quotaDisplay: 'remaining',
+    language: null,
+    uiTextEditor: false,
+    mergeModelVariants: false,
+    foldSmallSeries: false,
+    timezone: null,
   });
 });

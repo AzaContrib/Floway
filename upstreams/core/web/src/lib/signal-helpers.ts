@@ -26,14 +26,15 @@ export const meterDetail = (
   resetAt: string | null,
   observedAt: string | number | null,
   locale: string,
+  timeZone?: string,
 ): string =>
   detailText([
     t(quotaDisplay === 'used' ? 'upstreamWeb.signals.used' : 'upstreamWeb.signals.remaining', {
       label,
       percent: quotaDisplay === 'used' ? Math.round(usedPercent) : 100 - Math.round(usedPercent),
     }),
-    resetAt === null ? null : t('upstreamWeb.signals.resets', { time: dateTime(resetAt, locale) }),
-    observedAt === null ? null : t('upstreamWeb.signals.observed', { time: dateTime(observedAt, locale) }),
+    resetAt === null ? null : t('upstreamWeb.signals.resets', { time: dateTime(resetAt, locale, timeZone) }),
+    observedAt === null ? null : t('upstreamWeb.signals.observed', { time: dateTime(observedAt, locale, timeZone) }),
   ]);
 
 // Last on the line: the windows are what an operator reads at a glance, and this
@@ -47,11 +48,12 @@ export const blockedSignal = (
   t: UpstreamTranslator,
   locale: string,
   now: number,
+  timeZone?: string,
 ): UpstreamSignal => ({
   key: 'rate-limited',
   percent: null,
   value: t('upstreamWeb.signals.rateLimited'),
   label: formatRemaining(Date.parse(until) - now, locale),
-  detail: t('upstreamWeb.signals.rateLimitedDetail', { time: dateTime(until, locale) }),
+  detail: t('upstreamWeb.signals.rateLimitedDetail', { time: dateTime(until, locale, timeZone) }),
   blocked: true,
 });

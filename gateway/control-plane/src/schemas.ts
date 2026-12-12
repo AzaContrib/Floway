@@ -20,6 +20,7 @@ import { z } from 'zod';
 import { accessPrincipalSchema, accessRecordInputSchema, accessTargetScopeSchema } from '@floway-dev/gateway-access-control';
 import {
   ANTHROPIC_MESSAGES_CACHE_TTL_VALUES,
+  canonicalTimeZone,
   CUSTOM_API_KEY_MAX_LENGTH,
   isTelemetryBucketGranularity,
   isValidCodexAutoApprovalPattern,
@@ -125,6 +126,9 @@ export const updateOwnPreferencesBody = z.object({
   uiTextEditor: z.boolean().exactOptional(),
   mergeModelVariants: z.boolean().exactOptional(),
   foldSmallSeries: z.boolean().exactOptional(),
+  timezone: z.string().nullable().exactOptional().refine(value => value === undefined || value === null || canonicalTimeZone(value) !== null, {
+    error: 'timezone must be an IANA time zone or null',
+  }),
 }).refine(body => Object.values(body).some(value => value !== undefined), {
   error: 'Provide at least one preference',
 });

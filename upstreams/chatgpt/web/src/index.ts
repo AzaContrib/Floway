@@ -45,7 +45,7 @@ export const chatgptWebRegistration = defineUpstreamWebRegistration<ChatGPTRecor
     const account = record.config.accounts[0];
     return account ? chatgptPlanLabel(account) : null;
   },
-  buildSignals: (record, { locale, now, quotaDisplay, t }) => {
+  buildSignals: (record, { locale, now, quotaDisplay, t, timeZone }) => {
     const entry = latestQuotaEntry(quotaEntries(record.chatgpt_quota, now));
     const credits = latestCredits(record.chatgpt_quota);
     const signals: UpstreamSignal[] = entry === null ? [] : entry.windows.map(item => {
@@ -59,7 +59,7 @@ export const chatgptWebRegistration = defineUpstreamWebRegistration<ChatGPTRecor
         percent: item.percent,
         value: shownPercent(t, item.percent, quotaDisplay),
         label,
-        detail: meterDetail(t, label, item.percent, quotaDisplay, item.resetAt, entry.observedAt, locale),
+        detail: meterDetail(t, label, item.percent, quotaDisplay, item.resetAt, entry.observedAt, locale, timeZone),
       };
     });
 
@@ -81,7 +81,7 @@ export const chatgptWebRegistration = defineUpstreamWebRegistration<ChatGPTRecor
     // family that tripped, which is not always one of the two this row shows.
     // `quotaEntries` has already dropped a limit that has lifted.
     if (entry?.rateLimitedUntil == null) return signals;
-    return signals.concat(blockedSignal(entry.rateLimitedUntil, t, locale, now));
+    return signals.concat(blockedSignal(entry.rateLimitedUntil, t, locale, now, timeZone));
   },
   cloneForCopy: (_source, base) => ({
     ...base,

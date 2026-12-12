@@ -18,7 +18,7 @@ export const opencodeWebRegistration = defineUpstreamWebRegistration<OpencodeRec
   icon: { kind: 'svg', url: opencodeIconUrl, maskSize: '85% 85%' },
   supportsUsageRefresh: true,
   formatSummary: (_record, t) => t('upstreamVendors.opencode.kind.label'),
-  buildSignals: (record, { locale, quotaDisplay, t }): UpstreamSignal[] => {
+  buildSignals: (record, { locale, quotaDisplay, t, timeZone }): UpstreamSignal[] => {
     const reading = readOpencodeQuota(record);
     if (reading.fetchedAt === null) return [];
     return reading.windows.map(window => {
@@ -28,7 +28,7 @@ export const opencodeWebRegistration = defineUpstreamWebRegistration<OpencodeRec
         percent: window.percent,
         value: shownPercent(t, window.percent, quotaDisplay),
         label,
-        detail: meterDetail(t, label, window.percent, quotaDisplay, window.resetsAt, reading.fetchedAt, locale),
+        detail: meterDetail(t, label, window.percent, quotaDisplay, window.resetsAt, reading.fetchedAt, locale, timeZone),
         ...(window.rateLimited ? { blocked: true } : {}),
       };
     });

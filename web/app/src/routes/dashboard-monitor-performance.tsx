@@ -38,6 +38,7 @@ import { changeTelemetryFilter, changeTelemetryGroupBy, scopeTelemetryIdentity }
 import { TelemetryTimeRange } from '../components/telemetry/time-range';
 import { useTelemetryPolling } from '../components/telemetry/use-poll';
 import { useTranslation } from '../i18n/translation';
+import { storedTimeZone, useTimeZone } from '../lib/use-timezone';
 import { useUserPreferences } from '../stores/use-preferences';
 import type { Route } from './+types/dashboard-monitor-performance';
 import { requireDashboardUser } from './guards';
@@ -93,7 +94,7 @@ export async function clientLoader({ request }: Route.ClientLoaderArgs): Promise
   const requestedState = { ...parsed, ...scoped };
   const performanceLoader = createPerformanceLoader();
   const [initialOverview, runtime] = await Promise.all([
-    performanceLoader.load(requestedState, requestedState.groupBy, loadedAt),
+    performanceLoader.load(requestedState, requestedState.groupBy, loadedAt, undefined, storedTimeZone()),
     callApi(() => api.api['runtime-info'].$get()),
   ]);
   const regionAvailable = runtime.error ? null : runtime.data.kind === 'cloudflare';
@@ -106,7 +107,7 @@ export async function clientLoader({ request }: Route.ClientLoaderArgs): Promise
   };
   const overview = !normalization.changed
     ? initialOverview
-    : await performanceLoader.load(normalization.state, normalization.state.groupBy, loadedAt);
+    : await performanceLoader.load(normalization.state, normalization.state.groupBy, loadedAt, undefined, storedTimeZone());
   return {
     currentUserId: String(user.id),
     error: overview.error ?? runtime.error ?? null,
@@ -152,6 +153,7 @@ export default function DashboardMonitorPerformance({ loaderData }: Route.Compon
   const pendingRegionAvailableRef = useRef<boolean | null>(null);
   const pageWindow = useRef<{ query: PerformanceQuery; requestedAt: number } | undefined>(undefined);
   const locale = useLocale();
+  const timeZone = useTimeZone();
   const { foldSmallSeries, mergeModelVariants } = useUserPreferences();
   const identityContext = {
     currentUserId: loaderData.currentUserId,
@@ -170,7 +172,7 @@ export default function DashboardMonitorPerformance({ loaderData }: Route.Compon
       return false;
     };
     if (regionAvailable !== null) {
-      const result = await performanceLoader.load(query, query.groupBy, requestedAt);
+      const result = await performanceLoader.load(query, query.groupBy, requestedAt, undefined, timeZone);
       if (signal.aborted) return failed();
       if (result.error) return failed(result.error);
       setDataset(result.data);
@@ -179,7 +181,7 @@ export default function DashboardMonitorPerformance({ loaderData }: Route.Compon
 
     const discovery = pendingRegionAvailableRef.current === null
       ? await Promise.all([
-          performanceLoader.load(query, query.groupBy, requestedAt),
+          performanceLoader.load(query, query.groupBy, requestedAt, undefined, timeZone),
           callApi(() => api.api['runtime-info'].$get({}, { init: { signal } })),
         ]).then(([overviewResult, runtimeResult]) => ({ overviewResult, runtimeResult }))
       : null;
@@ -208,7 +210,7 @@ export default function DashboardMonitorPerformance({ loaderData }: Route.Compon
       : query;
     let result;
     if (normalization.changed) {
-      result = await performanceLoader.load(committedQuery, committedQuery.groupBy, requestedAt);
+      result = await performanceLoader.load(committedQuery, committedQuery.groupBy, requestedAt, undefined, timeZone);
     } else {
       if (discovery === null) throw new Error('Overview was not loaded with runtime capability discovery');
       result = discovery.overviewResult;
@@ -227,7 +229,7 @@ export default function DashboardMonitorPerformance({ loaderData }: Route.Compon
     setPendingBreakdown(current => current === undefined ? undefined : normalizePerformanceBreakdownForRuntime(current, nextRegionAvailable));
     setDataset(result.data);
     return normalization.changed ? committedQuery : true;
-  }, [query, regionAvailable, performanceLoader]);
+  }, [query, regionAvailable, performanceLoader, timeZone]);
 
   const onQueryCommit = useCallback((previous: typeof query, next: typeof query) => {
     if (previous.groupBy !== next.groupBy) setHiddenSeries(new Set());
@@ -255,7 +257,7 @@ export default function DashboardMonitorPerformance({ loaderData }: Route.Compon
     }
     const requestedAt = pageWindow.current?.query === loadedQuery ? pageWindow.current.requestedAt : loadedAt;
     const read = { dimension: rankingDimension, query: loadedQuery, requestedAt, scopeKey };
-    const result = await performanceLoader.load(loadedQuery, rankingDimension, requestedAt, scopeKey);
+    const result = await performanceLoader.load(loadedQuery, rankingDimension, requestedAt, scopeKey, timeZone);
     if (signal.aborted) return;
     if (result.error) {
       setRankingFailure({ ...read, error: result.error });
@@ -266,7 +268,7 @@ export default function DashboardMonitorPerformance({ loaderData }: Route.Compon
       setBreakdownGroup(rankingDimension);
     }
     setPendingBreakdown(undefined);
-  }, [performanceLoader, loadedQuery, rankingDimension, loadedAt, scopeKey]);
+  }, [performanceLoader, loadedQuery, rankingDimension, loadedAt, scopeKey, timeZone]);
   const {
     cancel: cancelRanking, refresh: refreshRanking, refreshInBackground: refreshRankingInBackground,
     backgroundRefreshing: rankingPolling, refreshing: rankingRefreshing,
@@ -311,7 +313,7 @@ export default function DashboardMonitorPerformance({ loaderData }: Route.Compon
     ...current,
     ...changeTelemetryFilter(current, key, value, identityContext),
   }));
-  const buckets = useMemo(() => dashboardChartBuckets(loadedQuery.range, loadedAt), [loadedAt, loadedQuery.range]);
+  const buckets = useMemo(() => dashboardChartBuckets(loadedQuery.range, loadedAt, timeZone), [loadedAt, loadedQuery.range, timeZone]);
   const labels = useMemo(() => overview && performanceLabels(overview, overview.upstreams), [overview]);
   const chartView = useMemo(() => {
     if (overview === null || labels === null) return null;

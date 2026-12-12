@@ -3,7 +3,7 @@ import { useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { CalendarNavigationIcon } from './calendar-navigation-icon';
 import { useTranslation } from './translation';
 import { useLocale } from '@floway-dev/web-i18n';
-import { calendarDate, parseCalendarDate, formatDate, numericDate, prefersReducedMotion } from '@floway-dev/web-lib';
+import { calendarDate, parseCalendarDate, formatDate, numericDate, prefersReducedMotion, timeZoneDateString } from '@floway-dev/web-lib';
 import {
   CALENDAR_DRILL_IN_MS,
   CALENDAR_DRILL_OUT_MS,
@@ -51,10 +51,11 @@ const rangeAfterClick = (selection: CalendarRangeSelection, day: string): Calend
   return { start: day < selection.start ? day : selection.start, end: day < selection.start ? selection.start : day };
 };
 
-export function CalendarRange({ autoFocus = false, displayDate, onChange, value }: {
+export function CalendarRange({ autoFocus = false, displayDate, onChange, timeZone, value }: {
   autoFocus?: boolean | undefined;
   displayDate: string;
   onChange: (selection: CalendarRangeSelection) => void;
+  timeZone?: string | undefined;
   value: CalendarRangeSelection;
 }) {
   const { t } = useTranslation();
@@ -210,7 +211,7 @@ export function CalendarRange({ autoFocus = false, displayDate, onChange, value 
     event.preventDefault();
     focusDate(start);
   };
-  const [today] = useState(() => parseCalendarDate(calendarDate(new Date(Date.now()))));
+  const [today] = useState(() => parseCalendarDate(timeZone === undefined ? calendarDate(new Date(Date.now())) : timeZoneDateString(Date.now(), timeZone)));
   const cellSize = mode === 'month' ? RANGE_CELL_SIZE : RANGE_CONTENT_SIZE / RANGE_LARGE_COLUMNS;
   const circleSize = cellSize - 2 * RANGE_CELL_BORDER;
   const radius = circleSize / 2;

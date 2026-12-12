@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 
 import { useTranslation } from '../../i18n/translation';
+import { useTimeZone } from '../../lib/use-timezone';
 import { useUserPreferences } from '../../stores/use-preferences';
 import { dashboardChartBuckets } from '../telemetry/dashboard-time';
 import type { TelemetryDimension } from '../telemetry/dimension-controls';
@@ -31,12 +32,13 @@ export function TokenUsageCharts({ usage, dimensions, upstreams, groupBy, range,
 }) {
   const { t } = useTranslation();
   const locale = useLocale();
+  const timeZone = useTimeZone();
   const { foldSmallSeries, mergeModelVariants } = useUserPreferences();
   const selected = dimensions?.find(dimension => dimension.key === groupBy);
   if (dimensions !== null && selected === undefined) throw new RangeError(`Unknown Usage grouping dimension: ${groupBy}`);
   const model = useMemo(() => {
     if (usage === null || selected === undefined) return null;
-    const buckets = dashboardChartBuckets(range, loadedAt);
+    const buckets = dashboardChartBuckets(range, loadedAt, timeZone);
     const bucketKeys = new Set(buckets.map(bucket => bucket.key));
     const presentRawGroups = new Set(usage.series.map(record => record.group));
 
@@ -129,7 +131,7 @@ export function TokenUsageCharts({ usage, dimensions, upstreams, groupBy, range,
       chart,
       other: otherSeriesGroup(otherItems),
     };
-  }, [foldSmallSeries, groupBy, hidden, loadedAt, mergeModelVariants, metric, range, selected, t, upstreams, usage]);
+  }, [foldSmallSeries, groupBy, hidden, loadedAt, mergeModelVariants, metric, range, selected, t, timeZone, upstreams, usage]);
 
   if (model === null || selected === undefined) return <EmptyStateLine>{t('common.errors.viewUnavailable')}</EmptyStateLine>;
   return <>

@@ -1,11 +1,12 @@
 import { authFetch } from '../api/auth-fetch';
+import { useTimeZone } from '../lib/use-timezone';
 import { useUserPreferences } from '../stores/use-preferences';
 import { azureWebRegistration } from '@floway-dev/upstream-azure-web';
 import { chatgptWebRegistration } from '@floway-dev/upstream-chatgpt-web';
 import { claudeCodeWebRegistration } from '@floway-dev/upstream-claude-code-web';
+import { cmdcodeWebRegistration } from '@floway-dev/upstream-cmdcode-web';
 import { copilotWebRegistration } from '@floway-dev/upstream-copilot-web';
 import { customWebRegistration } from '@floway-dev/upstream-custom-web';
-import { cmdcodeWebRegistration } from '@floway-dev/upstream-cmdcode-web';
 import { kimiCodeWebRegistration } from '@floway-dev/upstream-kimi-code-web';
 import { ollamaWebRegistration } from '@floway-dev/upstream-ollama-web';
 import { opencodeWebRegistration } from '@floway-dev/upstream-opencode-web';
@@ -34,6 +35,7 @@ const BUILTIN_UPSTREAM_WEB_REGISTRATIONS = [
 initUpstreamWebRuntime({
   fetch: authFetch,
   useQuotaDisplay: () => useUserPreferences().quotaDisplay,
+  useTimeZone,
 });
 
 registerUpstreamWebRegistrations(BUILTIN_UPSTREAM_WEB_REGISTRATIONS);

@@ -1788,6 +1788,11 @@ const en = {
           language: {
             browser: 'Follow browser',
           },
+          timezone: {
+            title: 'Time zone',
+            description: 'Zone used for times shown in the dashboard',
+            browser: 'Follow browser',
+          },
           uiTextEditor: {
             title: 'UI text editor',
             description: 'Hold {{key}} and click interface text to preview edits locally and export translation JSON',

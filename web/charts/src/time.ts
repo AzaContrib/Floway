@@ -6,12 +6,13 @@ export const chartTickValues = <T extends { date: Date }>(buckets: T[], desired 
   return Array.from({ length: count }, (_, index) => buckets[Math.round(index * (buckets.length - 1) / (count - 1))]!);
 };
 
-export const formatAxisDate = numericDateTime;
+export const formatAxisDate = (date: Date, timeZone?: string): string => numericDateTime(date, timeZone);
 
 export const formatCalloutTitle = (
   value: Date | number | string,
   labels: ReadonlyMap<number, string>,
   locale: string,
+  timeZone?: string,
 ) => value instanceof Date
-  ? labels.get(value.getTime()) ?? formatAxisDate(value)
+  ? labels.get(value.getTime()) ?? formatAxisDate(value, timeZone)
   : typeof value === 'number' ? value.toLocaleString(locale) : value;

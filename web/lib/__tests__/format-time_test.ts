@@ -1,6 +1,23 @@
 import { describe, expect, it } from 'vitest';
 
-import { formatDate, formatDateParts, relativeTime } from '../src/format-time';
+import { dateTime, formatDate, formatDateParts, numericDateTime, relativeTime, shortDate } from '../src/format-time';
+
+const INSTANT_ISO = '2024-01-15T12:00:00.000Z';
+
+describe('absolute timestamps in a chosen zone', () => {
+  it('reads the same instant in the chosen zone, whatever the machine zone', () => {
+    expect(dateTime(INSTANT_ISO, 'en', 'Asia/Singapore')).toContain('8:00:00 PM');
+    expect(dateTime(INSTANT_ISO, 'en', 'America/New_York')).toContain('7:00:00 AM');
+    expect(numericDateTime(new Date(INSTANT_ISO), 'Asia/Kathmandu')).toBe('01/15 17:45');
+  });
+
+  it('reads a Chinese date in the chosen zone, including a crossed midnight', () => {
+    const earlyUtc = '2024-01-15T02:00:00.000Z';
+    expect(shortDate(earlyUtc, 'zh-Hans', 'Asia/Singapore')).toBe('2024/01/15');
+    expect(shortDate(earlyUtc, 'zh-Hans', 'America/New_York')).toBe('2024/01/14');
+    expect(dateTime(earlyUtc, 'zh-Hans', 'America/New_York')).toBe('2024/01/14 21:00:00');
+  });
+});
 
 const INSTANT_EPOCH = Date.parse('2024-01-15T12:00:00.000Z');
 

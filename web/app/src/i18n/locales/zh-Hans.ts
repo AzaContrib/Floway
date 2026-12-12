@@ -1763,6 +1763,11 @@ const zhHansCN = {
           language: {
             browser: '跟随浏览器',
           },
+          timezone: {
+            title: '时区',
+            description: '控制台中时间以此时区显示',
+            browser: '跟随浏览器',
+          },
           uiTextEditor: {
             title: '文案编辑模式',
             description: '按住 {{key}} 并点击界面文案，在本地预览修改并导出翻译 JSON',

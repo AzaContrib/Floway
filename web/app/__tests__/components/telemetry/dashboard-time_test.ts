@@ -1,6 +1,7 @@
 import { afterEach, expect, test, vi } from 'vitest';
 
-import { dashboardFixedBucketFrames, dashboardFixedRangeQuery, dashboardInterval } from '../../../src/components/telemetry/dashboard-time';
+import { dashboardChartBuckets, dashboardFixedBucketFrames, dashboardFixedRangeQuery, dashboardInterval, dashboardRangeIsCurrent } from '../../../src/components/telemetry/dashboard-time';
+import { formatAxisDate } from '@floway-dev/web-charts';
 import { calendarDate } from '@floway-dev/web-lib';
 
 afterEach(() => vi.unstubAllEnvs());
@@ -43,4 +44,26 @@ test('custom fixed aggregation adapts to inclusive calendar-day density and stay
     expect(frames[0]?.start).toBe(interval.start);
     expect(frames.at(-1)?.end).toBe(interval.end);
   }
+});
+
+test('a chosen fractional-offset zone clips the interval to its midnight', () => {
+  const buckets = dashboardChartBuckets({ start: '2026-01-15', end: '2026-01-15' }, 0, 'Asia/Kathmandu');
+  expect(buckets).toHaveLength(24);
+  expect(buckets[0]!.start).toBe(Date.UTC(2026, 0, 14, 19));
+  expect(buckets[0]!.label).toBe('01/15 00:45 - 01:45');
+});
+
+test('a chosen zone keeps DST day boundaries in that zone', () => {
+  const frames = dashboardFixedBucketFrames({ start: '2026-03-01', end: '2026-03-30' }, 0, 'America/New_York');
+  expect(frames).toHaveLength(30);
+  expect(frames[7]!.start).toBe(Date.UTC(2026, 2, 8, 5));
+  expect(frames[7]!.end).toBe(Date.UTC(2026, 2, 9, 5));
+});
+
+test('a chosen zone decides which civil date is today and how axes read', () => {
+  const now = Date.UTC(2026, 0, 15, 2);
+  const range = { start: '2026-01-15', end: '2026-01-15' };
+  expect(dashboardRangeIsCurrent(range, now, 'Asia/Kathmandu')).toBe(true);
+  expect(dashboardRangeIsCurrent(range, now, 'America/New_York')).toBe(false);
+  expect(formatAxisDate(new Date(Date.UTC(2026, 0, 15, 12)), 'Asia/Singapore')).toBe('01/15 20:00');
 });

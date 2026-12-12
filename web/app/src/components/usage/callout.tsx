@@ -1,4 +1,5 @@
 import { useTranslation } from '../../i18n/translation';
+import { useTimeZone } from '../../lib/use-timezone';
 import { formatCompactDecimalCount, formatRatePercent } from './format';
 import { bucketKeyForCallout, summarizeCounters } from './plot';
 import type { CalloutPoint, CalloutRow, UsageChartModel } from './types';
@@ -23,11 +24,12 @@ export const hasUsageCallout = (chart: UsageChartModel, point: CalloutPoint | nu
 export function UsageChartCallout({ chart, labelByTime, point, valueFormatter }: { chart: UsageChartModel; labelByTime: Map<number, string>; point: CalloutPoint | null; valueFormatter: (value: number) => string }) {
   const { t } = useTranslation();
   const locale = useLocale();
+  const timeZone = useTimeZone();
   if (!hasUsageCallout(chart, point)) return null;
   const bucketKey = bucketKeyForCallout(point.x, chart.buckets);
   const bucketDetails = chart.kind === 'token' && bucketKey ? chart.details.get(bucketKey) : undefined;
   const rows = calloutRows(chart, point);
-  const title = formatCalloutTitle(point.x, labelByTime, locale);
+  const title = formatCalloutTitle(point.x, labelByTime, locale, timeZone);
   return (
     <ScrollArea axes="horizontal" className="max-w-[min(650px,calc(100vw-48px))] min-w-[220px]" contentClassName="grid gap-1">
       {chart.kind === 'token' && bucketDetails ? (

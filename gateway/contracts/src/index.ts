@@ -116,6 +116,7 @@ export type {
   PerformanceTelemetryRecord,
 } from './performance-types.ts';
 export {
+  canonicalTimeZone,
   defaultUserPreferences,
   parseStoredUserPreferences,
   parseUserPreferences,

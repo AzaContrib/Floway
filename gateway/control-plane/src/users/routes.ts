@@ -2,7 +2,7 @@ import type { changeOwnPasswordBody, createUserBody, updateOwnPreferencesBody, u
 import { generateApiKeyToken } from '../shared/api-key-tokens.ts';
 import { hashPassword, verifyPassword } from '../shared/passwords.ts';
 import { userToAdminWire, userToDirectoryWire } from './wire.ts';
-import { defaultUserPreferences, type UserPreferences } from '@floway-dev/gateway-contracts';
+import { canonicalTimeZone, defaultUserPreferences, type UserPreferences } from '@floway-dev/gateway-contracts';
 import { notifyDisabledBestEffort } from '@floway-dev/gateway-dump';
 import { generateServerSecret, getRepo, SEED_ADMIN_USER_ID, type ApiKey, type User } from '@floway-dev/gateway-repo';
 import { type AuthedContext, type CtxWithJson, sessionIdFromContext, userFromContext } from '@floway-dev/gateway-runtime';
@@ -152,7 +152,15 @@ export const updateOwnPreferences = async (c: CtxWithJson<typeof updateOwnPrefer
   const repo = getRepo();
   const current = await repo.userPreferences.get(userId);
   const body = c.req.valid('json');
-  const next: UserPreferences = { ...current, ...body };
+  const next: UserPreferences = {
+    ...current,
+    ...body,
+    timezone: body.timezone === undefined
+      ? current.timezone
+      : body.timezone === null
+        ? null
+        : canonicalTimeZone(body.timezone) ?? current.timezone,
+  };
   await repo.userPreferences.save(userId, next);
   return c.json({ preferences: next });
 };

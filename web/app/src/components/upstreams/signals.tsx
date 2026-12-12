@@ -6,6 +6,7 @@
 
 import type { UpstreamRecord } from '../../api/types';
 import { type TFunction, useTranslation } from '../../i18n/translation';
+import { useTimeZone } from '../../lib/use-timezone';
 import { useUserPreferences } from '../../stores/use-preferences';
 import { upstreamWebRegistry } from '../../upstreams';
 import type { QuotaDisplay } from '@floway-dev/upstream-shared';
@@ -70,12 +71,13 @@ export const upstreamReadout = (
   locale: string,
   now: number,
   quotaDisplay: QuotaDisplay,
+  timeZone?: string,
 ): UpstreamReadout => {
   const registration = upstreamWebRegistry.get(record.kind);
   const translator = t as unknown as UpstreamTranslator;
   return {
     plan: registration.formatPlanLabel?.(record) ?? t(`upstreamVendors.${record.kind}.kind.label`, upstreamKindLabel(record.kind)),
-    signals: registration.buildSignals?.(record, { t: translator, locale, now, quotaDisplay }) ?? [],
+    signals: registration.buildSignals?.(record, { t: translator, locale, now, quotaDisplay, timeZone }) ?? [],
   };
 };
 
@@ -87,7 +89,8 @@ export function UpstreamSignals({ record }: { record: UpstreamRecord }) {
   // counts down on the wall clock rather than only when the record changes.
   const now = useNow(WALL_CLOCK_REFRESH_MS);
   const preferences = useUserPreferences();
-  const { plan, signals } = upstreamReadout(record, t, locale, now, preferences.quotaDisplay);
+  const timeZone = useTimeZone();
+  const { plan, signals } = upstreamReadout(record, t, locale, now, preferences.quotaDisplay, timeZone);
 
   return <div className="flex items-baseline gap-x-1.5 min-w-0">
     <Text size={200} className="text-fui-fg3 flex-none" weight="medium" wrap={false}>

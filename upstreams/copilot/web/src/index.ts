@@ -32,7 +32,7 @@ export const copilotWebRegistration = defineUpstreamWebRegistration<CopilotRecor
     ? `${record.config.githubHost}/${record.config.user.login}`
     : t('upstreamVendors.copilot.summary'),
   formatPlanLabel: copilotPlanLabel,
-  buildSignals: (record, { locale, quotaDisplay, t }) => {
+  buildSignals: (record, { locale, quotaDisplay, t, timeZone }) => {
     const quota = copilotQuota(record);
     if (quota === null) return [];
     // Only what is capped: the editor card stands a row in for a seat with nothing
@@ -46,8 +46,8 @@ export const copilotWebRegistration = defineUpstreamWebRegistration<CopilotRecor
         key: bucket.id,
         percent: bucket.usedPercent,
         value: shownPercent(t, bucket.usedPercent, quotaDisplay),
-        label: quota.reset_at == null ? null : t('upstreamWeb.signals.until', { date: shortDate(quota.reset_at, locale) }),
-        detail: meterDetail(t, copilotQuotaName(t, bucket.id, 'allowance'), bucket.usedPercent, quotaDisplay, quota.reset_at ?? null, quota.observed_at, locale),
+        label: quota.reset_at == null ? null : t('upstreamWeb.signals.until', { date: shortDate(quota.reset_at, locale, timeZone) }),
+        detail: meterDetail(t, copilotQuotaName(t, bucket.id, 'allowance'), bucket.usedPercent, quotaDisplay, quota.reset_at ?? null, quota.observed_at, locale, timeZone),
       }));
   },
   cloneForCopy: (source, base) => ({

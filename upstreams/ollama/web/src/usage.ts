@@ -36,8 +36,9 @@ export const includedCreditsHint = (
   included: Extract<OllamaAccountUsage['included'], { kind: 'credits' }>,
   t: UpstreamTranslator,
   locale: string,
+  timeZone?: string,
 ): string =>
-  t('upstreamVendors.ollama.editor.usage.usedCreditsHint', { from: shortDate(included.from, locale), until: shortDate(included.until, locale) });
+  t('upstreamVendors.ollama.editor.usage.usedCreditsHint', { from: shortDate(included.from, locale, timeZone), until: shortDate(included.until, locale, timeZone) });
 
 export const activityRangeDays = (range: string): number => {
   if (range === '24h') return 1;
@@ -50,10 +51,11 @@ export const activityCostHint = (
   activity: OllamaAccountUsage['activity'],
   t: UpstreamTranslator,
   locale: string,
+  timeZone?: string,
 ): string =>
   t(activity.scope === 'self' ? 'upstreamVendors.ollama.signals.costRangeSelf' : 'upstreamVendors.ollama.signals.costRange', {
-    from: shortDate(activity.from, locale),
-    until: shortDate(activity.until, locale),
+    from: shortDate(activity.from, locale, timeZone),
+    until: shortDate(activity.until, locale, timeZone),
   });
 
 export const activityCostText = (amount: number): string =>

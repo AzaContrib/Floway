@@ -23,7 +23,7 @@ export const cmdcodeWebRegistration = defineUpstreamWebRegistration<CmdcodeRecor
     return account?.name ?? account?.email ?? t('upstreamVendors.cmdcode.kind.label');
   },
   formatPlanLabel: cmdcodePlanLabel,
-  buildSignals: (record, { locale, quotaDisplay, t }): UpstreamSignal[] => {
+  buildSignals: (record, { locale, quotaDisplay, t, timeZone }): UpstreamSignal[] => {
     const reading = readCmdcodeQuota(record);
     if (reading.fetchedAt === null) return [];
     const signals: UpstreamSignal[] = reading.windows.map(window => {
@@ -33,7 +33,7 @@ export const cmdcodeWebRegistration = defineUpstreamWebRegistration<CmdcodeRecor
         percent: window.percent,
         value: shownPercent(t, window.percent, quotaDisplay),
         label,
-        detail: meterDetail(t, label, window.percent, quotaDisplay, window.resetAt, reading.fetchedAt, locale),
+        detail: meterDetail(t, label, window.percent, quotaDisplay, window.resetAt, reading.fetchedAt, locale, timeZone),
         ...(window.exceeded ? { blocked: true } : {}),
       };
     });

@@ -6,6 +6,7 @@ import type { QuotaDisplay } from '@floway-dev/upstream-shared';
 export interface UpstreamWebRuntime {
   readonly fetch: typeof fetch;
   readonly useQuotaDisplay: () => QuotaDisplay;
+  readonly useTimeZone: () => string | undefined;
 }
 
 let currentRuntime: UpstreamWebRuntime | null = null;
@@ -22,6 +23,10 @@ export const getUpstreamWebRuntime = (): UpstreamWebRuntime => {
 };
 
 export const useQuotaDisplay = (): QuotaDisplay => getUpstreamWebRuntime().useQuotaDisplay();
+
+// The signed-in user's zone, or `undefined` when they follow the browser —
+// every formatter reads `undefined` as the browser zone.
+export const useTimeZone = (): string | undefined => getUpstreamWebRuntime().useTimeZone();
 
 // Resolves the runtime fetch lazily per call so vendor web packages can build
 // their typed Hono RPC client at module scope before the host dashboard wires

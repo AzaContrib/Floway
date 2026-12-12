@@ -18,6 +18,7 @@ import { TokenUsageCharts } from '../components/usage/token-charts';
 import type { UsageGroupBy, UsageMetric, UsageRange } from '../components/usage/types';
 import { parseUsageUrlState, serializeUsageUrlState, type UsageUrlState } from '../components/usage/url-state';
 import { useTranslation } from '../i18n/translation';
+import { storedTimeZone, useTimeZone } from '../lib/use-timezone';
 import { useUserPreferences } from '../stores/use-preferences';
 import type { Route } from './+types/dashboard-monitor-usage';
 import { requireDashboardUser } from './guards';
@@ -44,7 +45,7 @@ export async function clientLoader({ request }: Route.ClientLoaderArgs): Promise
   const loadedAt = Date.now();
   const loadOverview = createUsageOverviewLoader();
   return {
-    ...await loadUsagePageData(loadOverview, String(user.id), parsed.range, scoped.groupBy, scoped.filters, loadedAt, request.signal),
+    ...await loadUsagePageData(loadOverview, String(user.id), parsed.range, scoped.groupBy, scoped.filters, loadedAt, request.signal, undefined, storedTimeZone()),
     loadOverview,
     currentUserId: String(user.id),
     loadedAt,
@@ -74,6 +75,7 @@ export default function DashboardMonitorUsage({ loaderData }: Route.ComponentPro
   const auditableUserIdsRef = useRef(loaderData.usage?.auditableUserIds ?? [Number(loaderData.currentUserId)]);
   const locale = useLocale();
   const { foldSmallSeries } = useUserPreferences();
+  const timeZone = useTimeZone();
   const identityContext = {
     currentUserId: loaderData.currentUserId,
     fallbackGroup: 'model' as const,
@@ -82,7 +84,7 @@ export default function DashboardMonitorUsage({ loaderData }: Route.ComponentPro
 
   const reload = useCallback(async (signal: AbortSignal, { background, requestedAt }: { background: boolean; requestedAt: number }) => {
     if (!background) setError(null);
-    const next = await loadUsagePageData(loaderData.loadOverview, loaderData.currentUserId, query.range, query.groupBy, query.filters, requestedAt, signal, auditableUserIdsRef.current);
+    const next = await loadUsagePageData(loaderData.loadOverview, loaderData.currentUserId, query.range, query.groupBy, query.filters, requestedAt, signal, auditableUserIdsRef.current, timeZone);
     if (signal.aborted) return false;
     if (next.usage === null) {
       setError(next.error);
@@ -94,7 +96,7 @@ export default function DashboardMonitorUsage({ loaderData }: Route.ComponentPro
     setUpstreams(next.upstreams);
     setError(next.error);
     return true;
-  }, [loaderData.loadOverview, loaderData.currentUserId, query]);
+  }, [loaderData.loadOverview, loaderData.currentUserId, query, timeZone]);
 
   const onQueryCommit = useCallback((previous: typeof query, next: typeof query) => {
     if (previous.groupBy !== next.groupBy) setHiddenSeries(new Set());
@@ -118,7 +120,7 @@ export default function DashboardMonitorUsage({ loaderData }: Route.ComponentPro
   }, [rewrite, setSearchParams, urlState]);
   const addressOf = (patch: Partial<UsageUrlState>) => `?${serializeUsageUrlState({ ...urlState, ...patch })}`;
 
-  const buckets = useMemo(() => dashboardChartBuckets(loadedQuery.range, loadedAt), [loadedAt, loadedQuery.range]);
+  const buckets = useMemo(() => dashboardChartBuckets(loadedQuery.range, loadedAt, timeZone), [loadedAt, loadedQuery.range, timeZone]);
   const availableDimensions = useMemo(() => usage === null ? null : usageDimensions({
     usage, upstreams,
     currentUserId: loaderData.currentUserId, t,
