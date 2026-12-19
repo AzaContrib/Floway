@@ -211,9 +211,15 @@ export function UpstreamEditorPage({ data }: { data: UpstreamEditorLoaderData })
   };
 
   const submitForm = async (options?: { fetchAfterSave?: boolean }): Promise<void> => {
-    if (oauth && isPersisted(record) && (formState.dirtyFields.config || formState.dirtyFields.state)) {
-      setSaveError(t('upstreams.editor.fetchDirty.unsavedCredential'));
-      return;
+    if (oauth && isPersisted(record)) {
+      const editableKeys = upstreamWebRegistry.get(record.kind).editableOAuthConfigKeys ?? [];
+      const [draftCredentials, savedCredentials] = [getValues('config'), valuesFromRecord(record).config].map(config =>
+        canonicalJson(Object.fromEntries(Object.entries(config).filter(([key]) => !editableKeys.includes(key)))));
+      const credentialConfigChanged = formState.dirtyFields.config && draftCredentials !== savedCredentials;
+      if (credentialConfigChanged || formState.dirtyFields.state) {
+        setSaveError(t('upstreams.editor.fetchDirty.unsavedCredential'));
+        return;
+      }
     }
     let yamlModelsChanged = false;
     if (modelsYamlDraft !== null) {

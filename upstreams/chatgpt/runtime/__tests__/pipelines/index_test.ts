@@ -16,7 +16,7 @@ import type {
   ChatGPTUpstreamState,
 } from '../../src/state.ts';
 import { createUpstreamStateRepoStub } from '../upstream-state-repo.ts';
-import { getHeader, isStream, type HttpHeaders } from '@floway-dev/pipeline';
+import { err, getHeader, isStream, type HttpHeaders } from '@floway-dev/pipeline';
 import type {
   CanonicalOpenAIResponsesInputItem,
   OpenAIResponsesCompactionItemEx,
@@ -114,6 +114,15 @@ const seedAccount = (overrides: Partial<ChatGPTAccountCredential> = {}): void =>
   currentRecord = makeRecord({ accounts: [{ ...activeAccount, ...overrides }] });
 };
 
+const seedCapacityReservations = (
+  capacityReservations: Record<string, { primary?: number; secondary?: number }>,
+): void => {
+  currentRecord = {
+    ...currentRecord,
+    config: { ...(currentRecord.config as Record<string, unknown>), capacityReservations },
+  };
+};
+
 const readQuotaEntry = (): ChatGPTQuotaSnapshotEntryMap | null =>
   (currentRecord.state as ChatGPTUpstreamState).accounts[0].quotaSnapshot;
 
@@ -128,7 +137,10 @@ beforeEach(() => {
   };
 });
 
-afterEach(() => vi.restoreAllMocks());
+afterEach(() => {
+  vi.useRealTimers();
+  vi.restoreAllMocks();
+});
 
 const runOp = async <Op extends ChatGPTOp>(
   op: Op,
@@ -591,6 +603,140 @@ describe('ChatGPT composed pipelines — openaiResponses (generate & compact)', 
       input: [{ type: 'message', role: 'user', content: 'compact me' }],
       instructions: 'Keep concise',
     });
+  });
+
+  test('capacity reservation preflight rejects and then resumes once reset passes', async () => {
+    const base = Date.now();
+    vi.useFakeTimers({ now: base });
+    const resetAt = new Date(base + 60_000).toISOString();
+    seedAccount({
+      quotaSnapshot: {
+        premium: {
+          fetchedAt: base,
+          data: {
+            observed_at: new Date(base).toISOString(),
+            active_limit: 'premium',
+            primary_used_percent: 90,
+            primary_reset_after_at: resetAt,
+          },
+        },
+      },
+    });
+    seedCapacityReservations({ premium: { primary: 10 } });
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(sseResponse());
+
+    const blocked = await runOp('openaiResponses', {
+      model,
+      action: 'generate',
+      payload: { input: [], stream: true },
+    });
+    expect(blocked.response['outbound.http.dialStartedAt']).toBeUndefined();
+    expect(fetchSpy).not.toHaveBeenCalled();
+    expect(blocked.response.response).toEqual(err({
+      kind: 'protocol',
+      head: { status: 429, headers: [['retry-after', '60']] },
+      error: {
+        error: {
+          type: 'rate_limit_error',
+          code: 'rate_limit_exceeded',
+          message: `ChatGPT capacity reservation active until ${resetAt}`,
+        },
+      },
+    }));
+
+    vi.setSystemTime(base + 61_000);
+    const resumed = await runOp('openaiResponses', {
+      model,
+      action: 'generate',
+      payload: { input: [], stream: true },
+    });
+    expect(resumed.response.response.ok).toBe(true);
+    expect(fetchSpy).toHaveBeenCalledTimes(1);
+  });
+
+  test('capacity reservation blocks every ChatGPT generation path and withholds Retry-After when reset is unknown', async () => {
+    vi.useFakeTimers({ now: Date.now() });
+    const observedAt = new Date().toISOString();
+    seedAccount({
+      quotaSnapshot: {
+        premium: {
+          fetchedAt: Date.parse(observedAt),
+          data: {
+            observed_at: observedAt,
+            active_limit: 'premium',
+            primary_used_percent: 100,
+            primary_reset_after_at: new Date(Date.now() + 60_000).toISOString(),
+          },
+        },
+      },
+    });
+    seedCapacityReservations({ premium: { primary: 10 } });
+    const fetchSpy = vi.spyOn(globalThis, 'fetch');
+
+    for (const run of [
+      () => runOp('openaiResponses', {
+        model,
+        action: 'generate',
+        payload: { input: [], stream: true },
+      }),
+      () => runOp('openaiResponses', {
+        model,
+        action: 'compact',
+        payload: { input: [] },
+      }),
+      () => runOp('alphaSearch', {
+        model,
+        payload: { id: 'search', commands: { search_query: [{ q: 'Floway' }] } },
+      }),
+      () => runOp('openaiImagesGenerations', {
+        model: imageModel,
+        payload: { prompt: 'orange circle' },
+      }),
+      () => runOp('openaiImagesEdits', {
+        model: imageModel,
+        payload: {
+          images: [{
+            type: 'upload',
+            file: {
+              name: 'image.png',
+              mediaType: 'image/png',
+              bytes: new TextEncoder().encode('image'),
+            },
+          }],
+          parameters: { prompt: 'orange' },
+        },
+      }),
+    ]) {
+      const { response } = await run();
+      expect(response.response.ok).toBe(false);
+      if (response.response.ok || response.response.error.kind !== 'protocol') throw new Error('Expected a protocol 429');
+      expect(response.response.error.head.status).toBe(429);
+      expect(getHeader(response.response.error.head.headers, 'retry-after')).toBe('60');
+    }
+    expect(fetchSpy).not.toHaveBeenCalled();
+
+    seedAccount({
+      quotaSnapshot: {
+        premium: {
+          fetchedAt: Date.parse(observedAt),
+          data: {
+            observed_at: observedAt,
+            active_limit: 'premium',
+            primary_used_percent: 100,
+          },
+        },
+      },
+    });
+    seedCapacityReservations({ premium: { primary: 10 } });
+    const undated = await runOp('openaiResponses', {
+      model,
+      action: 'generate',
+      payload: { input: [], stream: true },
+    });
+    expect(undated.response.response.ok).toBe(false);
+    if (undated.response.response.ok || undated.response.response.error.kind !== 'protocol') throw new Error('Expected a protocol 429');
+    expect(undated.response.response.error.head.status).toBe(429);
+    expect(getHeader(undated.response.response.error.head.headers, 'retry-after')).toBeUndefined();
   });
 
   test('429 persists ratelimited_until via detach and returns upstream 429', async () => {

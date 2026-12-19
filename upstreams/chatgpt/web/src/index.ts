@@ -7,6 +7,7 @@ import {
 } from './account';
 import openaiIconUrl from './assets/openai.svg?no-inline';
 import { ChatGPTConfig } from './config-section';
+import { normalizeReservationMap, validateReservationMap } from './reservations';
 import { resolveUpstreamMetricDisplays } from '@floway-dev/upstream-chatgpt-shared';
 import {
   blockedSignal,
@@ -32,6 +33,7 @@ export const chatgptWebRegistration = defineUpstreamWebRegistration<ChatGPTRecor
   displayName: 'ChatGPT',
   icon: { kind: 'svg', url: openaiIconUrl, maskSize: '80% 80%' },
   isOAuth: true,
+  editableOAuthConfigKeys: ['capacityReservations'],
   supportsUsageRefresh: true,
   supportsExternalWebSearch: true,
   formatSummary: (record, t) => {
@@ -83,16 +85,35 @@ export const chatgptWebRegistration = defineUpstreamWebRegistration<ChatGPTRecor
     if (entry?.rateLimitedUntil == null) return signals;
     return signals.concat(blockedSignal(entry.rateLimitedUntil, t, locale, now, timeZone));
   },
-  cloneForCopy: (_source, base) => ({
+  cloneForCopy: (source, base) => ({
     ...base,
     kind: 'chatgpt',
-    config: { accounts: [] },
+    config: {
+      accounts: [],
+      ...(source.config.capacityReservations === undefined
+        ? {}
+        : { capacityReservations: structuredClone(source.config.capacityReservations) }),
+    },
     state: { accounts: [] },
   }),
   prepareFormConfig: record => structuredClone(record.config),
+  normalizeSubmitConfig: config => {
+    const copy = structuredClone(config);
+    if (config.capacityReservations === undefined) return copy;
+    const reservations = normalizeReservationMap(config.capacityReservations);
+    if (!reservations.ok) throw new TypeError('Invalid ChatGPT capacity reservations');
+    return { ...copy, capacityReservations: reservations.value };
+  },
   validateForm: (values, mode, ctx) => {
     if (mode === 'create' && values.config.accounts.length === 0) {
       ctx.addIssue({ code: 'custom', message: 'upstreamWeb.editor.validation.credential', path: ['config'] });
+    }
+    if (!validateReservationMap(values.config.capacityReservations)) {
+      ctx.addIssue({
+        code: 'custom',
+        message: 'upstreamVendors.chatgpt.editor.reservations.validation.invalid',
+        path: ['config', 'capacityReservations'],
+      });
     }
   },
   resolveMetricDisplays: resolveUpstreamMetricDisplays,

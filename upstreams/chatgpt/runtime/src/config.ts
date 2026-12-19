@@ -1,5 +1,5 @@
 import { createSnapshotConfigReader, type UpstreamRecord } from '@floway-dev/upstream';
-import { assertAllowedObjectKeys, assertStringOrNull } from '@floway-dev/upstream-chatgpt-shared';
+import { assertAllowedObjectKeys, assertStringOrNull, isUnsafeObjectKey, requireObject } from '@floway-dev/upstream-chatgpt-shared';
 
 // One ChatGPT account's operator-managed identity, derived from explicit import
 // fields and whatever claims the supplied tokens happen to carry. Mutating
@@ -24,6 +24,7 @@ export interface ChatGPTAccountIdentity {
 // ordering is operator-controlled and stable.
 export interface ChatGPTUpstreamConfig {
   accounts: [ChatGPTAccountIdentity];
+  capacityReservations?: Record<string, { primary?: number; secondary?: number }>;
 }
 
 export type ChatGPTUpstreamRecord = UpstreamRecord & {
@@ -33,19 +34,41 @@ export type ChatGPTUpstreamRecord = UpstreamRecord & {
 
 const IDENTITY_KEYS: readonly (keyof ChatGPTAccountIdentity)[] = ['email', 'chatgptAccountId', 'chatgptUserId', 'planType'];
 
-const CONFIG_KEYS_SET: ReadonlySet<string> = new Set(['accounts']);
+const CONFIG_KEYS_SET: ReadonlySet<string> = new Set(['accounts', 'capacityReservations']);
+function assertReservations(value: unknown): asserts value is NonNullable<ChatGPTUpstreamConfig['capacityReservations']> {
+  const reservations = requireObject(value, 'ChatGPT capacityReservations');
+  for (const [limit, windows] of Object.entries(reservations)) {
+    if (!limit || limit.trim() !== limit || isUnsafeObjectKey(limit)) {
+      throw new TypeError(`Invalid ChatGPT capacityReservations limit '${limit}'`);
+    }
+    const where = `ChatGPT capacityReservations.${limit}`;
+    const settings = requireObject(windows, where);
+    for (const [window, percent] of Object.entries(settings)) {
+      if (window !== 'primary' && window !== 'secondary') throw new TypeError(`${where} has unexpected key '${window}'`);
+      if (typeof percent !== 'number' || !Number.isInteger(percent) || percent < 0 || percent > 100) {
+        throw new TypeError(`${where}.${window} must be an integer from 0 to 100`);
+      }
+    }
+  }
+}
 const IDENTITY_KEYS_SET: ReadonlySet<string> = new Set(IDENTITY_KEYS);
 
 // The generic upstream PATCH may correct display metadata an import could not
 // infer, but `chatgptAccountId` is the join key between config and state, so
 // changing it would orphan the stored credential. It may only be restated as
 // what it already is; moving to a different account means re-importing.
-export const patchChatGPTIdentityMetadata = (
+export const patchChatGPTConfig = (
   current: ChatGPTUpstreamConfig,
   patch: Record<string, unknown>,
 ): ChatGPTUpstreamConfig => {
   assertAllowedObjectKeys(patch, 'ChatGPT config metadata patch', CONFIG_KEYS_SET);
-  if (patch.accounts === undefined) return current;
+  // Replace the entire map when supplied, so removing a limit in the editor clears it.
+  let config = current;
+  if (patch.capacityReservations !== undefined) {
+    assertReservations(patch.capacityReservations);
+    config = { ...current, capacityReservations: patch.capacityReservations };
+  }
+  if (patch.accounts === undefined) return config;
   if (!Array.isArray(patch.accounts) || patch.accounts.length !== 1) {
     throw new TypeError('ChatGPT config metadata patch accounts must hold exactly one account');
   }
@@ -64,13 +87,14 @@ export const patchChatGPTIdentityMetadata = (
     assertStringOrNull(value, `ChatGPT config metadata patch ${key}`);
     next[key] = value;
   }
-  return { accounts: [next] };
+  return { ...config, accounts: [next] };
 };
 
 export function assertChatGPTUpstreamConfig(value: unknown): asserts value is ChatGPTUpstreamConfig {
   // config_json round-trips through canonical serialization, so any surviving
   // key is persisted. Reject unknown keys to keep the on-disk shape closed.
   const obj = assertAllowedObjectKeys(value, 'ChatGPTUpstreamConfig', CONFIG_KEYS_SET);
+  if (obj.capacityReservations !== undefined) assertReservations(obj.capacityReservations);
   if (!Array.isArray(obj.accounts)) {
     throw new TypeError('ChatGPTUpstreamConfig.accounts must be an array');
   }

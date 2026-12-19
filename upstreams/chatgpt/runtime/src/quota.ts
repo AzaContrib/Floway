@@ -1,4 +1,4 @@
-import { findChatGPTAccountIndex, readChatGPTUpstreamState, replaceChatGPTAccount, type ChatGPTQuotaSnapshot, type ChatGPTQuotaSnapshotMap } from './state.ts';
+import { findChatGPTAccountIndex, readChatGPTUpstreamState, replaceChatGPTAccount, type ChatGPTQuotaSnapshot, type ChatGPTQuotaSnapshotEntryMap, type ChatGPTQuotaSnapshotMap } from './state.ts';
 import { recordUpstreamMetrics, type UpstreamRuntimeRepo, type UpstreamStateRepo } from '@floway-dev/upstream';
 import { isUnsafeObjectKey, chatgptMetrics } from '@floway-dev/upstream-chatgpt-shared';
 
@@ -127,13 +127,105 @@ export const hasChatGPTQuotaReading = (snapshot: ChatGPTQuotaSnapshot): boolean 
   return Object.keys(reading).length > 0;
 };
 
+export type ChatGPTCapacityReservations = Readonly<Record<string, {
+  readonly primary?: number;
+  readonly secondary?: number;
+}>>;
+
+export interface ChatGPTCapacityReservationBlock {
+  // Latest known reset among the blocking windows, or null when a blocking
+  // window has no usable future reset and therefore cannot promise recovery.
+  readonly resetAt: string | null;
+}
+
+type QuotaWindowBlock = 'none' | 'unknown-reset' | { readonly resetMs: number };
+
+// A configured positive reserve protects the remaining percentage below it:
+// strict `remaining > reserve` allows the window, so equality blocks. A
+// zero-length window is absent even when it carries a percentage. Readings with
+// no finite used percentage are unknown and ignored. A reset at or before now
+// has passed, so the old reading is expired and ignored. A blocking window with
+// no usable future reset still blocks, but cannot contribute a Retry-After.
+const quotaWindowBlock = (
+  usedPercent: unknown,
+  windowMinutes: unknown,
+  resetAfterAt: unknown,
+  reserve: unknown,
+  nowMs: number,
+): QuotaWindowBlock => {
+  if (typeof reserve !== 'number' || !Number.isFinite(reserve) || reserve <= 0) return 'none';
+  if (typeof windowMinutes === 'number' && !(windowMinutes > 0)) return 'none';
+  if (typeof usedPercent !== 'number' || !Number.isFinite(usedPercent)) return 'none';
+  if (100 - usedPercent > reserve) return 'none';
+
+  const resetMs = typeof resetAfterAt === 'string' ? Date.parse(resetAfterAt) : Number.NaN;
+  if (!Number.isFinite(resetMs) || resetMs <= 0) return 'unknown-reset';
+  return resetMs > nowMs ? { resetMs } : 'none';
+};
+
+// Returns a block when any configured limit bucket has a window whose remaining
+// percentage is at or below its positive reserve. A matching reading of any
+// configured bucket blocks every operation through this upstream because
+// preflight has no response header naming the active limit. The conservative
+// latest known reset is carried when every blocking window is dated; an
+// undated blocking window keeps the request blocked without Retry-After.
+export const chatgptCapacityReservationBlock = (
+  snapshots: ChatGPTQuotaSnapshotEntryMap | null | undefined,
+  reservations: ChatGPTCapacityReservations | undefined,
+  now: Date,
+): ChatGPTCapacityReservationBlock | null => {
+  if (snapshots === null || snapshots === undefined || reservations === undefined) return null;
+  const nowMs = now.getTime();
+  let blocked = false;
+  let hasUnknownReset = false;
+  let latestResetMs = Number.NEGATIVE_INFINITY;
+
+  for (const [limit, reservation] of Object.entries(reservations)) {
+    if (reservation === null || typeof reservation !== 'object') continue;
+    const entry = snapshots[limit];
+    if (entry === undefined || entry === null || typeof entry !== 'object') continue;
+    const snapshot = entry.data;
+    if (snapshot === null || typeof snapshot !== 'object') continue;
+
+    for (const window of [
+      quotaWindowBlock(
+        snapshot.primary_used_percent,
+        snapshot.primary_window_minutes,
+        snapshot.primary_reset_after_at,
+        reservation.primary,
+        nowMs,
+      ),
+      quotaWindowBlock(
+        snapshot.secondary_used_percent,
+        snapshot.secondary_window_minutes,
+        snapshot.secondary_reset_after_at,
+        reservation.secondary,
+        nowMs,
+      ),
+    ]) {
+      if (window === 'none') continue;
+      blocked = true;
+      if (window === 'unknown-reset') {
+        hasUnknownReset = true;
+      } else if (window.resetMs > latestResetMs) {
+        latestResetMs = window.resetMs;
+      }
+    }
+  }
+
+  if (!blocked) return null;
+  const resetAt = !hasUnknownReset && Number.isFinite(latestResetMs)
+    ? new Date(latestResetMs).toISOString()
+    : null;
+  return { resetAt };
+};
+
 // Every quota snapshot this account has observed, keyed by active limit.
 //
-// No TTL, which is the rule the other three providers state at their own slots:
-// a reading rendered with the instant it was taken tells an operator more than
-// an empty card does, and any traffic on the upstream replaces it. Only the
-// dashboard reads this -- the data plane routes without consulting it -- so
-// withholding a reading buys nothing and costs the page the only answer it has.
+// No TTL: each reading carries the instant it was observed and its reset
+// bounds the capacity-reservation gate's lifetime, while the dashboard can
+// render the age behind a reading. Any traffic on the upstream replaces the
+// matching slot; only the dashboard needs the legacy-expiry projection.
 export const getChatGPTQuota = async (
   repo: UpstreamStateRepo,
   upstreamId: string,
@@ -159,9 +251,15 @@ export const putChatGPTQuota = async (
     const state = readChatGPTUpstreamState(current);
     const idx = findChatGPTAccountIndex(state, accountId);
     if (idx < 0) throw new Error(`putChatGPTQuota: ChatGPT account ${accountId} not found in upstream ${upstreamId}`);
+    const key = chatgptQuotaActiveLimitKey(snapshot);
+    const existing = state.accounts[idx].quotaSnapshot?.[key];
+    // Detached captures can race and land out of order. Keep the newer
+    // observation for this active-limit bucket instead of letting a late write
+    // overwrite state preflight has already observed.
+    if (existing !== undefined && existing.fetchedAt > fetchedAt) return current;
     return replaceChatGPTAccount(state, idx, account => ({
       ...account,
-      quotaSnapshot: { ...account.quotaSnapshot ?? {}, [chatgptQuotaActiveLimitKey(snapshot)]: { fetchedAt, data: snapshot } },
+      quotaSnapshot: { ...account.quotaSnapshot ?? {}, [key]: { fetchedAt, data: snapshot } },
     }));
   });
   await recordUpstreamMetrics(repo, upstreamId, chatgptMetrics(snapshot), fetchedAt);
