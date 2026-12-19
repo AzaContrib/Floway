@@ -72,6 +72,18 @@ test('Kimi Code only allows catalog fetch once persisted and preserves connectio
   expect(canFetchModelCatalog({ ...record, id: 'up_kimi' }, { region: 'china', apiKeySet: true })).toBe(true);
 });
 
+test('ChatGPT OAuth update sends reservations without account credentials', () => {
+  const chatgpt = upstreamRecord('up_chatgpt', {
+    kind: 'chatgpt',
+    config: { accounts: [{ email: null, chatgptAccountId: null, chatgptUserId: null, planType: null }] },
+    state: { accounts: [] },
+  });
+  const values = valuesFromRecord(chatgpt);
+  values.config = { ...chatgpt.config, capacityReservations: { premium: { primary: 10 } } };
+  expect(updateBody(chatgpt, values, 'full').config).toEqual({ capacityReservations: { premium: { primary: 10 } } });
+  expect(updateBody(chatgpt, values, 'models')).not.toHaveProperty('config');
+});
+
 test('Custom editor round-trips openaiResponsesRetentionSeconds and rejects invalid values on serialization', () => {
   const customWithRetention = {
     ...record,

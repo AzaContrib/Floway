@@ -350,3 +350,18 @@ export const parseChatGPTUpstreamError = (
 
 export const chatgptSynthetic503 = (message: string): Err<OperationError<OpenAIErrorBodyEx>> =>
   protocolError(503, { error: { type: 'chatgpt_upstream_unavailable', message } });
+
+export const chatgptSynthetic429 = (
+  message: string,
+  retryAtIso: string | null,
+  now: Date,
+): Err<OperationError<OpenAIErrorBodyEx>> => {
+  const headers: HttpHeaders = retryAtIso === null
+    ? []
+    : [['retry-after', String(Math.max(0, Math.ceil((Date.parse(retryAtIso) - now.getTime()) / 1000)))]];
+  return protocolError(
+    429,
+    { error: { type: 'rate_limit_error', code: 'rate_limit_exceeded', message } },
+    headers,
+  );
+};

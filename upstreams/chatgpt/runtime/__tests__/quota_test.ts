@@ -1,9 +1,14 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 
 import {
+  CHATGPT_CAPACITY_RESERVATION_PROBE_INTERVAL_MS,
+  chatgptCapacityReservationBlock,
+  chatgptCapacityReservationProbeDue,
+  claimChatGPTCapacityReservationProbe,
   getChatGPTQuota,
   parseChatGPTQuotaHeaders,
   putChatGPTQuota,
+  type ChatGPTCapacityReservations,
 } from '../src/quota.ts';
 import type { ChatGPTQuotaSnapshot, ChatGPTQuotaSnapshotEntryMap, ChatGPTUpstreamState } from '../src/state.ts';
 import { createUpstreamStateRepoStub, type UpstreamStateRepoStub } from './upstream-state-repo.ts';
@@ -140,6 +145,211 @@ describe('parseChatGPTQuotaHeaders', () => {
   });
 });
 
+describe('chatgptCapacityReservationBlock', () => {
+  const now = new Date('2026-06-05T01:00:00.000Z');
+  const isoAfter = (seconds: number): string => new Date(now.getTime() + seconds * 1000).toISOString();
+  const entry = (
+    snapshot: Partial<ChatGPTQuotaSnapshot>,
+    fetchedAt = Date.parse('2026-06-05T00:55:00.000Z'),
+  ): ChatGPTQuotaSnapshotEntryMap => ({
+    premium: {
+      fetchedAt,
+      data: {
+        observed_at: '2026-06-05T00:55:00.000Z',
+        active_limit: 'premium',
+        ...snapshot,
+      },
+    },
+  });
+  const primaryReserve: ChatGPTCapacityReservations = { premium: { primary: 10 } };
+
+  test('uses strict remaining > reserve, so equality blocks and larger remaining allows', () => {
+    expect(chatgptCapacityReservationBlock(entry({
+      primary_used_percent: 89.999,
+      primary_reset_after_at: isoAfter(60),
+    }), primaryReserve, now)).toBeNull();
+    expect(chatgptCapacityReservationBlock(entry({
+      primary_used_percent: 90,
+      primary_reset_after_at: isoAfter(60),
+    }), primaryReserve, now)).toEqual({ resetAt: isoAfter(60) });
+    expect(chatgptCapacityReservationBlock(entry({
+      primary_used_percent: 95,
+      primary_reset_after_at: isoAfter(60),
+    }), primaryReserve, now)).toEqual({ resetAt: isoAfter(60) });
+    expect(chatgptCapacityReservationBlock(entry({
+      secondary_used_percent: 80,
+      secondary_reset_after_at: isoAfter(120),
+    }), { premium: { secondary: 20 } }, now)).toEqual({ resetAt: isoAfter(120) });
+  });
+
+  test('treats zero, missing, unconfigured, and unknown readings as off', () => {
+    expect(chatgptCapacityReservationBlock(entry({
+      primary_used_percent: 100,
+      primary_reset_after_at: isoAfter(60),
+    }), { premium: { primary: 0 } }, now)).toBeNull();
+    expect(chatgptCapacityReservationBlock(entry({
+      primary_used_percent: 100,
+      primary_reset_after_at: isoAfter(60),
+    }), {}, now)).toBeNull();
+    expect(chatgptCapacityReservationBlock(entry({
+      primary_used_percent: 100,
+      primary_reset_after_at: isoAfter(60),
+    }), { codex: { primary: 10 } }, now)).toBeNull();
+    expect(chatgptCapacityReservationBlock(entry({
+      primary_window_minutes: 0,
+      primary_used_percent: 100,
+      primary_reset_after_at: isoAfter(60),
+    }), primaryReserve, now)).toBeNull();
+    expect(chatgptCapacityReservationBlock(entry({
+      primary_reset_after_at: isoAfter(60),
+    }), primaryReserve, now)).toBeNull();
+    expect(chatgptCapacityReservationBlock(entry({
+      primary_used_percent: Number.NaN,
+      primary_reset_after_at: isoAfter(60),
+    }), primaryReserve, now)).toBeNull();
+  });
+
+  test('blocks from any matching configured limit bucket independently of other buckets', () => {
+    const codex = {
+      fetchedAt: Date.parse('2026-06-05T00:55:00.000Z'),
+      data: {
+        observed_at: '2026-06-05T00:55:00.000Z',
+        active_limit: 'codex',
+        primary_used_percent: 60,
+        primary_reset_after_at: isoAfter(300),
+      },
+    };
+    const mixed: ChatGPTQuotaSnapshotEntryMap = {
+      ...entry({
+        primary_used_percent: 10,
+        primary_reset_after_at: isoAfter(60),
+      }),
+      codex,
+    };
+    const reservations: ChatGPTCapacityReservations = {
+      premium: { primary: 10 },
+      codex: { primary: 40 },
+    };
+    expect(chatgptCapacityReservationBlock(mixed, reservations, now)).toEqual({ resetAt: isoAfter(300) });
+    expect(chatgptCapacityReservationBlock(mixed, { premium: { primary: 10 } }, now)).toBeNull();
+  });
+
+  test('uses the latest reset across blocking windows and withholds it when any reset is unknown', () => {
+    expect(chatgptCapacityReservationBlock(entry({
+      primary_used_percent: 95,
+      primary_reset_after_at: isoAfter(60),
+      secondary_used_percent: 95,
+      secondary_reset_after_at: isoAfter(120),
+    }), { premium: { primary: 10, secondary: 10 } }, now)).toEqual({ resetAt: isoAfter(120) });
+
+    const premiumEntry = entry({
+      primary_used_percent: 95,
+      primary_reset_after_at: isoAfter(180),
+    }).premium;
+    expect(chatgptCapacityReservationBlock(
+      { premium: premiumEntry, codex: { fetchedAt: 1, data: { observed_at: '2026-06-05T00:55:00.000Z', primary_used_percent: 95, primary_reset_after_at: isoAfter(60) } } },
+      { premium: { primary: 10 }, codex: { primary: 10 } },
+      now,
+    )).toEqual({ resetAt: isoAfter(180) });
+
+    expect(chatgptCapacityReservationBlock(entry({
+      primary_used_percent: 95,
+      primary_reset_after_at: isoAfter(60),
+      secondary_used_percent: 95,
+    }), { premium: { primary: 10, secondary: 10 } }, now)).toEqual({ resetAt: null });
+  });
+
+  test('marks a block probe-due only after every blocking bucket observation is stale', () => {
+    const staleObservedAt = now.getTime() - CHATGPT_CAPACITY_RESERVATION_PROBE_INTERVAL_MS;
+    const stale = entry({
+      primary_used_percent: 95,
+      primary_reset_after_at: isoAfter(60),
+    }, staleObservedAt);
+    const fresh = entry({
+      primary_used_percent: 95,
+      primary_reset_after_at: isoAfter(60),
+    }, now.getTime() - 1);
+    expect(chatgptCapacityReservationProbeDue(stale, primaryReserve, now)).toBe(true);
+    expect(chatgptCapacityReservationProbeDue(fresh, primaryReserve, now)).toBe(false);
+    expect(chatgptCapacityReservationProbeDue(stale, primaryReserve, new Date(now.getTime() - 1))).toBe(false);
+    expect(chatgptCapacityReservationProbeDue(entry({
+      primary_used_percent: 50,
+      primary_reset_after_at: isoAfter(60),
+    }, staleObservedAt), primaryReserve, now)).toBe(false);
+    const stalePremium = stale.premium!;
+    const freshCodex = {
+      fetchedAt: now.getTime() - 1,
+      data: {
+        observed_at: new Date(now.getTime() - 1).toISOString(),
+        active_limit: 'codex',
+        primary_used_percent: 95,
+        primary_reset_after_at: isoAfter(60),
+      },
+    };
+    expect(chatgptCapacityReservationProbeDue(
+      { premium: stalePremium, codex: freshCodex },
+      { premium: { primary: 10 }, codex: { primary: 10 } },
+      now,
+    )).toBe(false);
+  });
+
+  test('claims at most one stale probe per account per interval', async () => {
+    const observedAt = now.getTime() - CHATGPT_CAPACITY_RESERVATION_PROBE_INTERVAL_MS;
+    current = makeRecord({
+      accounts: [{
+        ...baseAccount,
+        quotaSnapshot: {
+          premium: {
+            fetchedAt: observedAt,
+            data: {
+              observed_at: new Date(observedAt).toISOString(),
+              active_limit: 'premium',
+              primary_used_percent: 95,
+              primary_reset_after_at: isoAfter(600),
+            },
+          },
+        },
+      }],
+    });
+
+    await expect(claimChatGPTCapacityReservationProbe(repo, upstreamId, accountId, primaryReserve, now)).resolves.toBe(true);
+    expect((current!.state as ChatGPTUpstreamState).accounts[0].capacityReservationProbeAt).toBe(now.getTime());
+    expect(repo.writes).toHaveLength(1);
+    await expect(claimChatGPTCapacityReservationProbe(repo, upstreamId, accountId, primaryReserve, now)).resolves.toBe(false);
+    expect(repo.writes).toHaveLength(1);
+    await expect(claimChatGPTCapacityReservationProbe(
+      repo,
+      upstreamId,
+      accountId,
+      primaryReserve,
+      new Date(now.getTime() + CHATGPT_CAPACITY_RESERVATION_PROBE_INTERVAL_MS),
+    )).resolves.toBe(true);
+    expect(repo.writes).toHaveLength(2);
+  });
+
+  test('keeps a missing-reset blocking window blocked even when old and window-dated, and ignores expired resets', () => {
+    expect(chatgptCapacityReservationBlock({
+      premium: {
+        fetchedAt: Date.parse('2025-01-01T00:00:00.000Z'),
+        data: {
+          observed_at: '2025-01-01T00:00:00.000Z',
+          primary_window_minutes: 1,
+          primary_used_percent: 100,
+        },
+      },
+    }, primaryReserve, now)).toEqual({ resetAt: null });
+
+    expect(chatgptCapacityReservationBlock(entry({
+      primary_used_percent: 100,
+      primary_reset_after_at: now.toISOString(),
+    }), primaryReserve, now)).toBeNull();
+    expect(chatgptCapacityReservationBlock(entry({
+      primary_used_percent: 100,
+      primary_reset_after_at: isoAfter(-1),
+    }), primaryReserve, now)).toBeNull();
+  });
+});
+
 describe('getChatGPTQuota', () => {
   test('projects legacy expiry per family without changing stored observations or successful snapshots', async () => {
     const primary: ChatGPTQuotaSnapshot = {
@@ -205,6 +415,28 @@ describe('putChatGPTQuota', () => {
     expect(written?.premium.data).toEqual(nextPremium);
     expect(written?.codex_bengalfox.data).toEqual(bengalfox);
   });
+});
+
+test('retains the newer observation when detached writes land out of order', async () => {
+  const bucket = (observedAt: string, usedPercent: number): ChatGPTQuotaSnapshot => ({
+    observed_at: observedAt,
+    active_limit: 'premium',
+    primary_used_percent: usedPercent,
+  });
+  const older = bucket('2026-06-05T01:00:00.000Z', 10);
+  const newer = bucket('2026-06-05T02:00:00.000Z', 95);
+  const newest = { observed_at: '2026-06-05T03:00:00.000Z', active_limit: 'premium', primary_used_percent: 50 };
+
+  await putChatGPTQuota(runtimeRepo, upstreamId, accountId, newer);
+  await putChatGPTQuota(runtimeRepo, upstreamId, accountId, older);
+  let stored = (current!.state as ChatGPTUpstreamState).accounts[0].quotaSnapshot;
+  expect(stored?.premium.data).toEqual(newer);
+  expect(repo.writes).toHaveLength(1);
+
+  await putChatGPTQuota(runtimeRepo, upstreamId, accountId, newest);
+  stored = (current!.state as ChatGPTUpstreamState).accounts[0].quotaSnapshot;
+  expect(stored?.premium.data).toEqual(newest);
+  expect(repo.writes).toHaveLength(2);
 });
 
 test('publishes self-contained usage observations with capture timestamps and retries failed delivery', async () => {

@@ -47,6 +47,9 @@ export interface UpstreamWebRegistration<
   readonly displayName: string;
   readonly icon: UpstreamKindIconSpec;
   readonly isOAuth?: boolean;
+  // OAuth credentials are updated through provider actions; only these config
+  // keys may also be submitted through the ordinary upstream editor.
+  readonly editableOAuthConfigKeys?: readonly (keyof TConfig & string)[];
   readonly supportsUsageRefresh?: boolean;
   readonly supportsExternalWebSearch?: boolean;
   readonly upstreamIdField?: UpstreamIdFieldSpec;

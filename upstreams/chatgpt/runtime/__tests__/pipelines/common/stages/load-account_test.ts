@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import type { ChatGPTActiveAccount } from '../../../../src/pipelines/common/lib/codex-request.ts';
 import { chatgptLoadAccountStage } from '../../../../src/pipelines/common/stages/load-account.ts';
 import { chatgptAccountSpace } from '../../../../src/pipelines/index.ts';
+import { CHATGPT_CAPACITY_RESERVATION_PROBE_INTERVAL_MS } from '../../../../src/quota.ts';
 import type {
   ChatGPTAccountCredential,
   ChatGPTUpstreamState,
@@ -100,7 +101,10 @@ beforeEach(() => {
   runtimeRepo = { recordUpstreamMetric: async () => {}, upstreams: repoStub };
 });
 
-afterEach(() => vi.restoreAllMocks());
+afterEach(() => {
+  vi.useRealTimers();
+  vi.restoreAllMocks();
+});
 
 describe('chatgptLoadAccountStage', () => {
   test('reads state once and forwards active account identity and credential', async () => {
@@ -143,6 +147,68 @@ describe('chatgptLoadAccountStage', () => {
     expect(repoStub.getById).not.toHaveBeenCalled();
     expect(nextSpy).not.toHaveBeenCalled();
     expect(result.response.response).toEqual(err({ kind: 'aborted', reason }));
+  });
+
+  test('admits one stale-reservation probe per interval and blocks subsequent requests', async () => {
+    const base = Date.now();
+    vi.useFakeTimers({ now: base });
+    const staleAt = base - CHATGPT_CAPACITY_RESERVATION_PROBE_INTERVAL_MS;
+    const resetAt = new Date(base + 3_600_000).toISOString();
+    seedAccount({
+      quotaSnapshot: {
+        premium: {
+          fetchedAt: staleAt,
+          data: {
+            observed_at: new Date(staleAt).toISOString(),
+            active_limit: 'premium',
+            primary_used_percent: 95,
+            primary_reset_after_at: resetAt,
+          },
+        },
+      },
+    });
+    currentRecord = {
+      ...currentRecord,
+      config: { ...(currentRecord.config as Record<string, unknown>), capacityReservations: { premium: { primary: 10 } } },
+    };
+    let nextCalls = 0;
+    const pipeline = makeLoadAccountPipeline(async () => {
+      nextCalls++;
+      return { response: operationOk({ status: 200, headers: [] }, { kind: 'text', text: 'ok' }) };
+    });
+
+    const first = await runPipeline(
+      pipeline,
+      { upstream: toUpstreamSnapshot(currentRecord) },
+      stubUpstreamServices({ repo: runtimeRepo }),
+    );
+    expect(first.response.response.ok).toBe(true);
+    expect(nextCalls).toBe(1);
+    expect(repoStub.writes).toHaveLength(1);
+
+    const second = await runPipeline(
+      pipeline,
+      { upstream: toUpstreamSnapshot(currentRecord) },
+      stubUpstreamServices({ repo: runtimeRepo }),
+    );
+    expect(second.response.response.ok).toBe(false);
+    if (second.response.response.ok || second.response.response.error.kind !== 'protocol') {
+      throw new Error('Expected a protocol 429');
+    }
+    expect(second.response.response.error.head.status).toBe(429);
+    expect(second.response.response.error.error.error.message).toBe(`ChatGPT capacity reservation active until ${resetAt}`);
+    expect(nextCalls).toBe(1);
+    expect(repoStub.writes).toHaveLength(1);
+
+    vi.setSystemTime(base + CHATGPT_CAPACITY_RESERVATION_PROBE_INTERVAL_MS);
+    const third = await runPipeline(
+      pipeline,
+      { upstream: toUpstreamSnapshot(currentRecord) },
+      stubUpstreamServices({ repo: runtimeRepo }),
+    );
+    expect(third.response.response.ok).toBe(true);
+    expect(nextCalls).toBe(2);
+    expect(repoStub.writes).toHaveLength(2);
   });
 
   test('rejects inactive, expired access-only, and missing access-only credentials with synthetic 503', async () => {

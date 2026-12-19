@@ -2,7 +2,7 @@ import { describe, expect, test } from 'vitest';
 
 import {
   assertChatGPTUpstreamRecord,
-  patchChatGPTIdentityMetadata,
+  patchChatGPTConfig,
   readChatGPTUpstreamSnapshotConfig,
   type ChatGPTUpstreamConfig,
 } from '../src/config.ts';
@@ -32,18 +32,38 @@ describe('assertChatGPTUpstreamRecord (config validation)', () => {
   });
 });
 
-describe('patchChatGPTIdentityMetadata', () => {
+describe('patchChatGPTConfig', () => {
+  test('replaces reservations independently of identity edits and clears them with an empty map', () => {
+    const capacityReservations = { premium: { primary: 10, secondary: 100 }, codex: { primary: 0 } };
+    const reserved = patchChatGPTConfig(good, { capacityReservations });
+    expect(reserved).toEqual({ ...good, capacityReservations });
+    const edited = patchChatGPTConfig(reserved, { accounts: [{ email: null }] });
+    expect(edited.capacityReservations).toEqual(capacityReservations);
+    expect(patchChatGPTConfig(edited, { capacityReservations: {} })).toEqual({
+      accounts: [{ ...goodAccount, email: null }], capacityReservations: {},
+    });
+  });
+
+  test.each<[unknown]>([
+    [null], [[]], [{ constructor: {} }], [{ '': {} }], [{ premium: { weekly: 10 } }],
+    [{ premium: { primary: '10' } }], [{ premium: { secondary: -1 } }],
+    [{ premium: { primary: 101 } }], [{ premium: { secondary: 0.5 } }],
+  ])('rejects invalid reservations on create and patch: %j', capacityReservations => {
+    expect(() => assertChatGPTUpstreamRecord(wrap({ ...good, capacityReservations }))).toThrow(/capacityReservations/);
+    expect(() => patchChatGPTConfig(good, { capacityReservations })).toThrow(/capacityReservations/);
+  });
+
   test('preserves a null account ID and rejects account ID changes', () => {
     const withoutAccountId: ChatGPTUpstreamConfig = {
       accounts: [{ ...goodAccount, chatgptAccountId: null }],
     };
-    expect(patchChatGPTIdentityMetadata(withoutAccountId, {
+    expect(patchChatGPTConfig(withoutAccountId, {
       accounts: [{ chatgptAccountId: null, email: null }],
     }).accounts[0].chatgptAccountId).toBeNull();
-    expect(() => patchChatGPTIdentityMetadata(withoutAccountId, {
+    expect(() => patchChatGPTConfig(withoutAccountId, {
       accounts: [{ chatgptAccountId: 'other' }],
     })).toThrow();
-    expect(() => patchChatGPTIdentityMetadata(good, {
+    expect(() => patchChatGPTConfig(good, {
       accounts: [{ chatgptAccountId: null }],
     })).toThrow();
   });
@@ -51,7 +71,7 @@ describe('patchChatGPTIdentityMetadata', () => {
   test.each([
     ['unknown account field', { accounts: [{ refresh_token: 'secret' }] }],
   ])('rejects %s', (_label, patch) => {
-    expect(() => patchChatGPTIdentityMetadata(good, patch)).toThrow();
+    expect(() => patchChatGPTConfig(good, patch)).toThrow();
   });
 });
 

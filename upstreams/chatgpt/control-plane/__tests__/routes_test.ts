@@ -294,6 +294,23 @@ test('POST /api/upstreams/chatgpt/import/exchange imports a pasted document with
   assertEquals(resp.status, 200);
 });
 
+test('credential re-import preserves saved reservations in storage and the editor patch', async () => {
+  const { repo, adminSession } = await setupAppTest({ upstream: null });
+  const app = createApp();
+  const { id } = await createChatGPTUpstreamViaExchange(app, adminSession);
+  const record = await getRecord(repo, id);
+  const capacityReservations = { premium: { primary: 10, secondary: 20 } };
+  const config = chatgptControlPlaneRegistration.mergeConfigPatch!(record, { capacityReservations });
+  await saveUpstreamForTest(repo.upstreams, { ...record, config });
+  const response = await app.request('/api/upstreams/chatgpt/import/exchange', authed(adminSession, {
+    record: envelopeFromRecord(record),
+    ...chatgptJsonImport(),
+  }));
+  expect(response.status).toBe(200);
+  expect(await response.json()).toMatchObject({ patch: { config: { capacityReservations } } });
+  expect((await getRecord(repo, id)).config).toMatchObject({ capacityReservations });
+});
+
 test('serializeRedacted exposes ChatGPT capability and bearer timing without the bearer', () => {
   const record = buildChatGPTRecord({
     config: {

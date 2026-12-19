@@ -18,7 +18,7 @@ export {
 } from './auth/oauth.ts';
 export {
   assertChatGPTUpstreamRecord,
-  patchChatGPTIdentityMetadata,
+  patchChatGPTConfig,
   type ChatGPTAccountIdentity,
   type ChatGPTUpstreamConfig,
 } from './config.ts';
