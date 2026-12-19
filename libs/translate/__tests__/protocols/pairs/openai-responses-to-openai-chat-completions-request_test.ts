@@ -286,3 +286,8 @@ test('buildTargetPayload keeps parallel tool outputs contiguous when developer a
     { role: 'user', content: 'Compare them' },
   ]);
 });
+
+test('Chat target requests only standard final usage, never the vLLM-only continuous_usage_stats field', async () => {
+  const { target } = await buildWithTestSidecar({ input: [] });
+  assertEquals(target.stream_options, { include_usage: true });
+});

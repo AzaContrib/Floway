@@ -266,9 +266,11 @@ export const openaiChatCompletionsHeaderFromIR = (request: IRInputRequestHeader)
     // A trip guarantees a streaming request; a request that says otherwise
     // cannot be carried by this side at all.
     stream: requireStreaming(request.settings),
-    // Request final usage and the vLLM extension for cumulative usage on each chunk.
-    // https://github.com/vllm-project/vllm/blob/d5f0a6e829faa69d1db289bf62b14dae136c02b2/vllm/entrypoints/generate/base/protocol.py#L241-L243
-    stream_options: { include_usage: true, continuous_usage_stats: true } as OpenAIChatCompletionsStreamOptionsEx,
+    // Request the standard final usage chunk. `continuous_usage_stats` is a
+    // vLLM-only extension that OpenAI-compatible providers reject as an
+    // unknown field, so the translated request stays on the standard shape.
+    // https://platform.openai.com/docs/api-reference/chat/create#chat-create-stream_options
+    stream_options: { include_usage: true } as OpenAIChatCompletionsStreamOptionsEx,
     ...(tools === undefined || tools.length === 0 ? {} : { tools: tools.map(toolFromIR) }),
     ...(choice === undefined ? {} : { tool_choice: toolChoiceFromIR(choice) }),
   };
