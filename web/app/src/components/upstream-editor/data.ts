@@ -231,6 +231,12 @@ export const updateBody = (record: UpstreamRecord, values: UpstreamEditorValues,
       ...(manualModelsSupported(record) ? { manual_models: structuredClone(values.manualModels) } : {}),
     } as unknown as UpdateUpstreamBody;
   }
+  const oauth = isOAuthUpstream(record);
+  const editableOAuthKeys = upstreamWebRegistry.get(record.kind).editableOAuthConfigKeys ?? [];
+  const config = !oauth || editableOAuthKeys.length > 0 ? configFromValues(record, values) : null;
+  const oauthPatch = config === null ? {} : Object.fromEntries(editableOAuthKeys
+    .filter((key: string) => Object.hasOwn(config, key))
+    .map((key: string) => [key, (config as Record<string, unknown>)[key]]));
   return {
     name: values.name.trim(),
     enabled: values.enabled,
@@ -242,7 +248,7 @@ export const updateBody = (record: UpstreamRecord, values: UpstreamEditorValues,
     enabled_public_model_ids: values.enabledPublicModelIds,
     proxy_fallback_list: values.proxyFallbackList,
     model_prefix: values.modelPrefix,
-    ...(!isOAuthUpstream(record) ? { config: configFromValues(record, values) } : {}),
+    ...(!oauth ? { config } : editableOAuthKeys.length > 0 ? { config: oauthPatch } : {}),
     ...(manualModelsSupported(record) ? { manual_models: structuredClone(values.manualModels) } : {}),
   } as unknown as UpdateUpstreamBody;
 };

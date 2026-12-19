@@ -252,6 +252,8 @@ export const createChatGPTControlPlaneRoutes = (deps: UpstreamControlPlaneRouteD
       const dbRecord = await getRepo().upstreams.getById(record.id);
       if (!dbRecord) return c.json({ error: 'Upstream not found' }, 404);
       if (dbRecord.kind !== 'chatgpt') return c.json({ error: 'Upstream is not a ChatGPT upstream' }, 400);
+      assertChatGPTUpstreamRecord(dbRecord);
+      ingestion.config = { ...dbRecord.config, accounts: ingestion.config.accounts };
       const next: UpstreamRecord = {
         ...dbRecord,
         config: ingestion.config,

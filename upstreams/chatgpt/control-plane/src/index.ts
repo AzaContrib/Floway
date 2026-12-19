@@ -7,7 +7,7 @@ import {
   assertChatGPTUpstreamState,
   chatgptUpstreamRegistration,
   getChatGPTQuota,
-  patchChatGPTIdentityMetadata,
+  patchChatGPTConfig,
   type ChatGPTAccountCredential,
   type ChatGPTAccountIdentity,
   type ChatGPTQuotaSnapshot,
@@ -78,7 +78,7 @@ export const chatgptControlPlaneRegistration = defineUpstreamControlPlaneRegistr
   },
   mergeConfigPatch: (existing, patch) => {
     assertChatGPTUpstreamRecord(existing);
-    return patchChatGPTIdentityMetadata(existing.config, patch);
+    return patchChatGPTConfig(existing.config, patch);
   },
   validateCreateState: raw => {
     const state = raw ?? null;

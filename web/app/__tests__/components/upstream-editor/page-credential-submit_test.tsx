@@ -29,7 +29,7 @@ const imported = {
     accounts: [{
       chatgptAccountId: null,
       refresh_token: 'refresh-token',
-      state: 'active',
+      state: 'active' as const,
       state_updated_at: '2026-09-30T00:00:00.000Z',
       openaiDeviceId: 'device-id',
       accessToken: null,
@@ -47,6 +47,8 @@ vi.mock('../../../src/components/upstream-editor/config-sidebar', () => ({
     return <>
       <button type="button" onClick={() => onPatch(imported, record.id !== '')}>Import credential</button>
       <button type="button" onClick={() => setValue('config', imported.config, { shouldDirty: true })}>Edit credential draft</button>
+      <button type="button" onClick={() => setValue('config', { ...record.config, capacityReservations: { premium: { primary: 10 } } }, { shouldDirty: true })}>Edit reservation</button>
+      <button type="button" onClick={() => setValue('config', { ...imported.config, capacityReservations: { premium: { primary: 10 } } }, { shouldDirty: true })}>Edit both</button>
     </>;
   },
 }));
@@ -87,6 +89,25 @@ test('creating a ChatGPT upstream saves the imported credential', async () => {
     }),
   }));
   expect(screen.queryByText(i18n.t('upstreams.editor.fetchDirty.unsavedCredential'))).toBeNull();
+});
+
+test('editing reservations on a saved ChatGPT upstream submits only the editable configuration', async () => {
+  const saved = { ...blueprint, id: 'up_chatgpt', ...imported, kind: 'chatgpt' as const };
+  apiMocks.patch.mockResolvedValue({ data: { ...saved, config: { ...saved.config, capacityReservations: { premium: { primary: 10 } } } }, error: null });
+  renderPage(saved, 'edit');
+  fireEvent.click(screen.getByRole('button', { name: 'Edit reservation' }));
+  fireEvent.click(screen.getByRole('button', { name: i18n.t('upstreams.editor.actions.save') }));
+  await waitFor(() => expect(apiMocks.patch).toHaveBeenCalledWith(expect.objectContaining({
+    json: expect.objectContaining({ config: { capacityReservations: { premium: { primary: 10 } } } }),
+  })));
+});
+
+test('editing a reservation cannot smuggle an unsaved credential change into the patch', async () => {
+  renderPage({ ...blueprint, id: 'up_chatgpt' }, 'edit');
+  fireEvent.click(screen.getByRole('button', { name: 'Edit both' }));
+  fireEvent.click(screen.getByRole('button', { name: i18n.t('upstreams.editor.actions.save') }));
+  expect(await screen.findByText(i18n.t('upstreams.editor.fetchDirty.unsavedCredential'))).toBeTruthy();
+  expect(apiMocks.patch).not.toHaveBeenCalled();
 });
 
 test('editing a saved ChatGPT upstream still rejects unsaved credential changes', async () => {

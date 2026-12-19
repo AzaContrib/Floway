@@ -1,6 +1,9 @@
 import { isChatGPTAccessTokenUsable } from '../../../access-token.ts';
+import { readChatGPTUpstreamSnapshotConfig } from '../../../config.ts';
+import { chatgptCapacityReservationBlock } from '../../../quota.ts';
 import type { ChatGPTAccountCredential } from '../../../state.ts';
 import {
+  chatgptSynthetic429,
   chatgptSynthetic503,
   readChatGPTActiveAccount,
   type ChatGPTActiveAccount,
@@ -30,8 +33,9 @@ const unusableAccessOnlyReason = (account: ChatGPTAccountCredential): string | n
   return 'ChatGPT access-only credential has no usable access token; re-import the credential';
 };
 
-// Reads fresh credential state once per request and enforces active-state and
-// access-only usability gates ahead of payload shaping and OAuth acquisition.
+// Reads fresh credential state once per request and enforces active-state,
+// access-only usability, and configured capacity-reservation gates ahead of
+// payload shaping, OAuth acquisition, and data-plane dialing.
 export const chatgptLoadAccountStage = defineStep({
   name: 'chatgpt:load-account',
   services: service<UpstreamServices>(),
@@ -61,6 +65,23 @@ export const chatgptLoadAccountStage = defineStep({
     const accessOnlyFailure = unusableAccessOnlyReason(account);
     if (accessOnlyFailure !== null) {
       return { response: chatgptSynthetic503(accessOnlyFailure) };
+    }
+
+    const reservations = readChatGPTUpstreamSnapshotConfig(req.upstream).capacityReservations;
+    if (reservations !== undefined && account.quotaSnapshot !== null) {
+      const now = new Date();
+      const block = chatgptCapacityReservationBlock(account.quotaSnapshot, reservations, now);
+      if (block !== null) {
+        return {
+          response: chatgptSynthetic429(
+            block.resetAt === null
+              ? 'ChatGPT capacity reservation is active'
+              : `ChatGPT capacity reservation active until ${block.resetAt}`,
+            block.resetAt,
+            now,
+          ),
+        };
+      }
     }
 
     return await scope.next({
