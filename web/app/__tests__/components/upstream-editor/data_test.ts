@@ -50,7 +50,9 @@ test('Custom editor values add one blank ingress row and never serialize it', ()
   expect((createBody(record, values).config as CustomRecord['config']).ingressHeadersRules).toEqual(expected);
   expect((updateBody(record, values, 'full').config as CustomRecord['config']).ingressHeadersRules).toEqual(expected);
   expect(updateBody(record, values, 'models')).toEqual({
+    model_filter_mode: values.modelFilterMode,
     disabled_public_model_ids: values.disabledPublicModelIds,
+    enabled_public_model_ids: values.enabledPublicModelIds,
     manual_models: values.manualModels,
   });
   expect((previewRecord(record, values).config as CustomRecord['config']).ingressHeadersRules).toEqual(expected);
