@@ -26,6 +26,7 @@
     "@floway-dev/upstream-control-plane": "workspace:*",
     "@floway-dev/upstream-copilot-control-plane": "workspace:*",
     "@floway-dev/upstream-custom-control-plane": "workspace:*",
+    "@floway-dev/upstream-experiential-labs-control-plane": "workspace:*",
     "@floway-dev/upstream-cmdcode-control-plane": "workspace:*",
     "@floway-dev/upstream-kimi-code-control-plane": "workspace:*",
     "@floway-dev/upstream-ollama-control-plane": "workspace:*",

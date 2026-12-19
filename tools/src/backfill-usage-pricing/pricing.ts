@@ -128,6 +128,11 @@ export const resolveUsagePricing = (
     // from stored usage identities rather than a live catalog; leave those
     // rows unpriced instead of inventing a rate.
     return staticResolution(null, 'upstream:opencode');
+  case 'experiential-labs':
+    // The Experiential Labs catalog carries live pricing metadata, but the
+    // repricer works from stored usage identities rather than a cached
+    // catalog; leave those rows unpriced instead of inventing a rate.
+    return staticResolution(null, 'upstream:experiential-labs');
   case 'cmdcode':
     // The Command Code catalog carries no pricing metadata; usage repricing
     // stays unpriced rather than inventing a rate.

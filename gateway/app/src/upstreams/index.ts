@@ -5,6 +5,7 @@ import { claudeCodeControlPlaneRegistration } from '@floway-dev/upstream-claude-
 import { cmdcodeControlPlaneRegistration } from '@floway-dev/upstream-cmdcode-control-plane';
 import { copilotControlPlaneRegistration } from '@floway-dev/upstream-copilot-control-plane';
 import { customControlPlaneRegistration } from '@floway-dev/upstream-custom-control-plane';
+import { experientialLabsControlPlaneRegistration } from '@floway-dev/upstream-experiential-labs-control-plane';
 import { kimiCodeControlPlaneRegistration } from '@floway-dev/upstream-kimi-code-control-plane';
 import { ollamaControlPlaneRegistration } from '@floway-dev/upstream-ollama-control-plane';
 import { opencodeControlPlaneRegistration } from '@floway-dev/upstream-opencode-control-plane';
@@ -23,6 +24,7 @@ export const BUILTIN_UPSTREAM_REGISTRATIONS = [
   chatgptControlPlaneRegistration,
   claudeCodeControlPlaneRegistration,
   kimiCodeControlPlaneRegistration,
+  experientialLabsControlPlaneRegistration,
   cmdcodeControlPlaneRegistration,
   ollamaControlPlaneRegistration,
   opencodeControlPlaneRegistration,

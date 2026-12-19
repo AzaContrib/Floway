@@ -1,0 +1,36 @@
+export const experientialLabsWebEn = {
+  kind: {
+    label: 'Experiential Labs',
+    description: 'Experiential Labs gateway account',
+  },
+  validation: 'Enter an API key to save this upstream.',
+  signals: {
+    balance: 'Balance',
+    balanceDetail: '{{total}} granted · {{used}} used',
+    dailyAllowance: 'Daily allowance',
+    keyLimit: 'Key spend cap',
+    keyLimitDetail: '{{remaining}} remaining of {{limit}}',
+    limitReset: '{{period}} cap',
+  },
+  editor: {
+    usage: {
+      account: 'Experiential Labs account',
+      title: 'Credits and limits',
+      load: 'Load',
+      refresh: 'Refresh',
+      balance: 'Credit balance',
+      creditTotals: '{{total}} granted · {{used}} used',
+      dailyAllowance: 'Daily plan allowance',
+      billingCycle: 'Billing-cycle allowance',
+      allowanceFooter: '{{remaining, number}} of {{limit, number}} credits left · resets {{time}}',
+      keyLimit: 'Key spend cap',
+      keyLimitFooter: '{{remaining}} left of {{limit}}',
+      keyLimitReset: 'Cap window: {{period}}',
+      noKeyLimit: 'No spend cap on this key',
+      keyUsagePeriods: 'Key spend: {{daily}} today · {{weekly}} this week · {{monthly}} this month',
+      updated: 'Updated {{time}}',
+      empty: 'Load credits and limits to verify the key and available allowance.',
+      backgroundFailed: 'The last background refresh failed: {{message}}',
+    },
+  },
+} as const;

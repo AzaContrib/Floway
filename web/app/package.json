@@ -21,6 +21,7 @@
     "@floway-dev/upstream-claude-code-web": "workspace:*",
     "@floway-dev/upstream-copilot-web": "workspace:*",
     "@floway-dev/upstream-custom-web": "workspace:*",
+    "@floway-dev/upstream-experiential-labs-web": "workspace:*",
     "@floway-dev/upstream-cmdcode-web": "workspace:*",
     "@floway-dev/upstream-kimi-code-web": "workspace:*",
     "@floway-dev/upstream-ollama-web": "workspace:*",

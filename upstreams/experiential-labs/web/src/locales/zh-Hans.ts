@@ -1,0 +1,36 @@
+export const experientialLabsWebZhHans = {
+  kind: {
+    label: 'Experiential Labs',
+    description: 'Experiential Labs 网关账号',
+  },
+  validation: '请输入 API Key 后再保存此上游。',
+  signals: {
+    balance: '余额',
+    balanceDetail: '已授予 {{total}} · 已用 {{used}}',
+    dailyAllowance: '每日额度',
+    keyLimit: 'Key 消费上限',
+    keyLimitDetail: '{{limit}} 中剩余 {{remaining}}',
+    limitReset: '{{period}} 上限',
+  },
+  editor: {
+    usage: {
+      account: 'Experiential Labs 账号',
+      title: '额度与限制',
+      load: '加载',
+      refresh: '刷新',
+      balance: 'Credit 余额',
+      creditTotals: '已授予 {{total}} · 已用 {{used}}',
+      dailyAllowance: '每日套餐额度',
+      billingCycle: '账单周期额度',
+      allowanceFooter: '剩余 {{remaining, number}} / {{limit, number}} credit · {{time}} 重置',
+      keyLimit: 'Key 消费上限',
+      keyLimitFooter: '{{limit}} 中剩余 {{remaining}}',
+      keyLimitReset: '上限周期：{{period}}',
+      noKeyLimit: '此 Key 没有消费上限',
+      keyUsagePeriods: 'Key 消费：今日 {{daily}} · 本周 {{weekly}} · 本月 {{monthly}}',
+      updated: '更新于 {{time}}',
+      empty: '加载额度与限制，检查 Key 和可用余额。',
+      backgroundFailed: '最近一次后台刷新失败：{{message}}',
+    },
+  },
+} as const;

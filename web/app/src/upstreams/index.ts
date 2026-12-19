@@ -7,6 +7,7 @@ import { claudeCodeWebRegistration } from '@floway-dev/upstream-claude-code-web'
 import { cmdcodeWebRegistration } from '@floway-dev/upstream-cmdcode-web';
 import { copilotWebRegistration } from '@floway-dev/upstream-copilot-web';
 import { customWebRegistration } from '@floway-dev/upstream-custom-web';
+import { experientialLabsWebRegistration } from '@floway-dev/upstream-experiential-labs-web';
 import { kimiCodeWebRegistration } from '@floway-dev/upstream-kimi-code-web';
 import { ollamaWebRegistration } from '@floway-dev/upstream-ollama-web';
 import { opencodeWebRegistration } from '@floway-dev/upstream-opencode-web';
@@ -27,6 +28,7 @@ const BUILTIN_UPSTREAM_WEB_REGISTRATIONS = [
   chatgptWebRegistration,
   claudeCodeWebRegistration,
   kimiCodeWebRegistration,
+  experientialLabsWebRegistration,
   cmdcodeWebRegistration,
   ollamaWebRegistration,
   opencodeWebRegistration,

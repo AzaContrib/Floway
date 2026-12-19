@@ -4,6 +4,7 @@ import { claudeCodeWebZhHans } from '@floway-dev/upstream-claude-code-web/locale
 import { cmdcodeWebZhHans } from '@floway-dev/upstream-cmdcode-web/locales/zh-Hans';
 import { copilotWebZhHans } from '@floway-dev/upstream-copilot-web/locales/zh-Hans';
 import { customWebZhHans } from '@floway-dev/upstream-custom-web/locales/zh-Hans';
+import { experientialLabsWebZhHans } from '@floway-dev/upstream-experiential-labs-web/locales/zh-Hans';
 import { kimiCodeWebZhHans } from '@floway-dev/upstream-kimi-code-web/locales/zh-Hans';
 import { ollamaWebZhHans } from '@floway-dev/upstream-ollama-web/locales/zh-Hans';
 import { opencodeWebZhHans } from '@floway-dev/upstream-opencode-web/locales/zh-Hans';
@@ -17,6 +18,7 @@ export const upstreamVendorsZhHans = {
   chatgpt: chatgptWebZhHans,
   'claude-code': claudeCodeWebZhHans,
   'kimi-code': kimiCodeWebZhHans,
+  'experiential-labs': experientialLabsWebZhHans,
   cmdcode: cmdcodeWebZhHans,
   ollama: ollamaWebZhHans,
   opencode: opencodeWebZhHans,
