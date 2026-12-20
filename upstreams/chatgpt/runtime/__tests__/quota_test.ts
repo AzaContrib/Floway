@@ -1,7 +1,10 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 
 import {
+  CHATGPT_CAPACITY_RESERVATION_PROBE_INTERVAL_MS,
   chatgptCapacityReservationBlock,
+  chatgptCapacityReservationProbeDue,
+  claimChatGPTCapacityReservationProbe,
   getChatGPTQuota,
   parseChatGPTQuotaHeaders,
   putChatGPTQuota,
@@ -254,6 +257,74 @@ describe('chatgptCapacityReservationBlock', () => {
       primary_reset_after_at: isoAfter(60),
       secondary_used_percent: 95,
     }), { premium: { primary: 10, secondary: 10 } }, now)).toEqual({ resetAt: null });
+  });
+
+  test('marks a block probe-due only after every blocking bucket observation is stale', () => {
+    const staleObservedAt = now.getTime() - CHATGPT_CAPACITY_RESERVATION_PROBE_INTERVAL_MS;
+    const stale = entry({
+      primary_used_percent: 95,
+      primary_reset_after_at: isoAfter(60),
+    }, staleObservedAt);
+    const fresh = entry({
+      primary_used_percent: 95,
+      primary_reset_after_at: isoAfter(60),
+    }, now.getTime() - 1);
+    expect(chatgptCapacityReservationProbeDue(stale, primaryReserve, now)).toBe(true);
+    expect(chatgptCapacityReservationProbeDue(fresh, primaryReserve, now)).toBe(false);
+    expect(chatgptCapacityReservationProbeDue(stale, primaryReserve, new Date(now.getTime() - 1))).toBe(false);
+    expect(chatgptCapacityReservationProbeDue(entry({
+      primary_used_percent: 50,
+      primary_reset_after_at: isoAfter(60),
+    }, staleObservedAt), primaryReserve, now)).toBe(false);
+    const stalePremium = stale.premium!;
+    const freshCodex = {
+      fetchedAt: now.getTime() - 1,
+      data: {
+        observed_at: new Date(now.getTime() - 1).toISOString(),
+        active_limit: 'codex',
+        primary_used_percent: 95,
+        primary_reset_after_at: isoAfter(60),
+      },
+    };
+    expect(chatgptCapacityReservationProbeDue(
+      { premium: stalePremium, codex: freshCodex },
+      { premium: { primary: 10 }, codex: { primary: 10 } },
+      now,
+    )).toBe(false);
+  });
+
+  test('claims at most one stale probe per account per interval', async () => {
+    const observedAt = now.getTime() - CHATGPT_CAPACITY_RESERVATION_PROBE_INTERVAL_MS;
+    current = makeRecord({
+      accounts: [{
+        ...baseAccount,
+        quotaSnapshot: {
+          premium: {
+            fetchedAt: observedAt,
+            data: {
+              observed_at: new Date(observedAt).toISOString(),
+              active_limit: 'premium',
+              primary_used_percent: 95,
+              primary_reset_after_at: isoAfter(600),
+            },
+          },
+        },
+      }],
+    });
+
+    await expect(claimChatGPTCapacityReservationProbe(repo, upstreamId, accountId, primaryReserve, now)).resolves.toBe(true);
+    expect((current!.state as ChatGPTUpstreamState).accounts[0].capacityReservationProbeAt).toBe(now.getTime());
+    expect(repo.writes).toHaveLength(1);
+    await expect(claimChatGPTCapacityReservationProbe(repo, upstreamId, accountId, primaryReserve, now)).resolves.toBe(false);
+    expect(repo.writes).toHaveLength(1);
+    await expect(claimChatGPTCapacityReservationProbe(
+      repo,
+      upstreamId,
+      accountId,
+      primaryReserve,
+      new Date(now.getTime() + CHATGPT_CAPACITY_RESERVATION_PROBE_INTERVAL_MS),
+    )).resolves.toBe(true);
+    expect(repo.writes).toHaveLength(2);
   });
 
   test('keeps a missing-reset blocking window blocked even when old and window-dated, and ignores expired resets', () => {

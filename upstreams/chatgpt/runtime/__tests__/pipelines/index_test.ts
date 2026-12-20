@@ -8,6 +8,7 @@ import {
   CHATGPT_USER_AGENT,
 } from '../../src/constants.ts';
 import { chatgptPipelines } from '../../src/pipelines/index.ts';
+import { CHATGPT_CAPACITY_RESERVATION_PROBE_INTERVAL_MS } from '../../src/quota.ts';
 import * as responsesLite from '../../src/responses-lite.ts';
 import type {
   ChatGPTAccessTokenEntry,
@@ -206,7 +207,7 @@ const runOp = async <Op extends ChatGPTOp>(
   };
 };
 
-const sseResponse = (status = 200): Response => new Response(
+const sseResponse = (status = 200, quotaHeaders: Record<string, string> = {}): Response => new Response(
   new ReadableStream({
     start(c) {
       c.enqueue(new TextEncoder().encode('event: response.created\ndata: {"type":"response.created","response":{"id":"r","object":"response","model":"gpt-5.4","status":"in_progress","output":[],"incomplete_details":null,"error":null}}\n\n'));
@@ -223,6 +224,7 @@ const sseResponse = (status = 200): Response => new Response(
       'x-codex-primary-used-percent': '42',
       'x-codex-primary-window-minutes': '300',
       'x-codex-primary-reset-after-seconds': '18000',
+      ...quotaHeaders,
     }),
   },
 );
@@ -652,6 +654,58 @@ describe('ChatGPT composed pipelines — openaiResponses (generate & compact)', 
     });
     expect(resumed.response.response.ok).toBe(true);
     expect(fetchSpy).toHaveBeenCalledTimes(1);
+  });
+
+  test('a stale reservation probe lets a server-reset quota reading refresh and resume traffic', async () => {
+    const base = Date.now();
+    vi.useFakeTimers({ now: base });
+    const staleAt = base - CHATGPT_CAPACITY_RESERVATION_PROBE_INTERVAL_MS;
+    const oldReset = new Date(base + 7 * 24 * 60 * 60 * 1000).toISOString();
+    seedAccount({
+      quotaSnapshot: {
+        premium: {
+          fetchedAt: staleAt,
+          data: {
+            observed_at: new Date(staleAt).toISOString(),
+            active_limit: 'premium',
+            primary_used_percent: 95,
+            primary_window_minutes: 300,
+            primary_reset_after_at: oldReset,
+            secondary_used_percent: 95,
+            secondary_window_minutes: 10080,
+            secondary_reset_after_at: oldReset,
+          },
+        },
+      },
+    });
+    seedCapacityReservations({ premium: { primary: 10, secondary: 10 } });
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(async () => sseResponse(200, {
+      'x-codex-primary-used-percent': '12',
+      'x-codex-secondary-used-percent': '12',
+      'x-codex-secondary-window-minutes': '10080',
+      'x-codex-secondary-reset-after-seconds': '486400',
+    }));
+
+    const first = await runOp('openaiResponses', {
+      model,
+      action: 'generate',
+      payload: { input: [], stream: true },
+    });
+    expect(first.response.response.ok).toBe(true);
+    expect(fetchSpy).toHaveBeenCalledTimes(1);
+    expect(readQuotaEntry()?.premium.data).toMatchObject({
+      observed_at: new Date(base).toISOString(),
+      primary_used_percent: 12,
+      secondary_used_percent: 12,
+    });
+
+    const second = await runOp('openaiResponses', {
+      model,
+      action: 'generate',
+      payload: { input: [], stream: true },
+    });
+    expect(second.response.response.ok).toBe(true);
+    expect(fetchSpy).toHaveBeenCalledTimes(2);
   });
 
   test('capacity reservation blocks every ChatGPT generation path and withholds Retry-After when reset is unknown', async () => {

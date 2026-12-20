@@ -57,6 +57,7 @@ export const chatgptWebEn = {
         unknown: 'A configured window with no observed reading yet does not block requests.',
         noReset: 'A blocked reading without a reset time keeps the upstream blocked until a newer observation raises remaining capacity or the reservation is lowered or cleared. A reading whose reset time has already passed does not block.',
         refresh: 'Scheduled usage refresh can still update readings while this upstream is blocked when it is enabled.',
+        staleProbe: 'Blocked readings at least 5 minutes old admit at most one probe request every 5 minutes so an early server-side reset can refresh the reading. A probe can use some of the reserved capacity.',
       },
     },
     resetCards: {

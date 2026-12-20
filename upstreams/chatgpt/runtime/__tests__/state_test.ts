@@ -34,6 +34,16 @@ describe('assertChatGPTUpstreamState', () => {
       })).toThrow(new RegExp(key));
     }
   });
+  test('accepts optional capacityReservationProbeAt and rejects invalid values', () => {
+    expect(() => assertChatGPTUpstreamState({
+      accounts: [{ ...goodAccount, capacityReservationProbeAt: 0 }],
+    })).not.toThrow();
+    for (const value of [-1, 'soon', null, Number.NaN]) {
+      expect(() => assertChatGPTUpstreamState({
+        accounts: [{ ...goodAccount, capacityReservationProbeAt: value }],
+      })).toThrow(/capacityReservationProbeAt/);
+    }
+  });
   test('rejects malformed accessToken', () => {
     expect(() => assertChatGPTUpstreamState({
       accounts: [{ ...goodAccount, accessToken: { token: 'at', expiresAt: 'soon', refreshedAt: 'x' } }],

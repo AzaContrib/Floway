@@ -1,6 +1,10 @@
 import { isChatGPTAccessTokenUsable } from '../../../access-token.ts';
 import { readChatGPTUpstreamSnapshotConfig } from '../../../config.ts';
-import { chatgptCapacityReservationBlock } from '../../../quota.ts';
+import {
+  chatgptCapacityReservationBlock,
+  chatgptCapacityReservationProbeDue,
+  claimChatGPTCapacityReservationProbe,
+} from '../../../quota.ts';
 import type { ChatGPTAccountCredential } from '../../../state.ts';
 import {
   chatgptSynthetic429,
@@ -35,7 +39,8 @@ const unusableAccessOnlyReason = (account: ChatGPTAccountCredential): string | n
 
 // Reads fresh credential state once per request and enforces active-state,
 // access-only usability, and configured capacity-reservation gates ahead of
-// payload shaping, OAuth acquisition, and data-plane dialing.
+// payload shaping, OAuth acquisition, and data-plane dialing. A stale blocked
+// reading admits one probe per interval so early server resets can refresh it.
 export const chatgptLoadAccountStage = defineStep({
   name: 'chatgpt:load-account',
   services: service<UpstreamServices>(),
@@ -72,15 +77,25 @@ export const chatgptLoadAccountStage = defineStep({
       const now = new Date();
       const block = chatgptCapacityReservationBlock(account.quotaSnapshot, reservations, now);
       if (block !== null) {
-        return {
-          response: chatgptSynthetic429(
-            block.resetAt === null
-              ? 'ChatGPT capacity reservation is active'
-              : `ChatGPT capacity reservation active until ${block.resetAt}`,
-            block.resetAt,
+        const probeAllowed = chatgptCapacityReservationProbeDue(account.quotaSnapshot, reservations, now)
+          && await claimChatGPTCapacityReservationProbe(
+            scope.services.repo.upstreams,
+            req.upstream.id,
+            account.chatgptAccountId,
+            reservations,
             now,
-          ),
-        };
+          );
+        if (!probeAllowed) {
+          return {
+            response: chatgptSynthetic429(
+              block.resetAt === null
+                ? 'ChatGPT capacity reservation is active'
+                : `ChatGPT capacity reservation active until ${block.resetAt}`,
+              block.resetAt,
+              now,
+            ),
+          };
+        }
       }
     }
 

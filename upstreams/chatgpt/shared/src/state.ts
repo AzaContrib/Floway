@@ -88,6 +88,11 @@ export interface ChatGPTAccountCredential {
   // on a shallow copy, so consumers can rely on the typed `null` slot here.
   accessToken: ChatGPTAccessTokenEntry | null;
   quotaSnapshot: ChatGPTQuotaSnapshotEntryMap | null;
+  // Unix ms of the last request admitted while a capacity reservation was
+  // blocked on a stale observation. Bounds probes to one per interval so an
+  // early server-side reset can refresh the reading without bypassing the
+  // reservation on every request.
+  capacityReservationProbeAt?: number;
 }
 
 // Account-pool state. v1 always carries exactly one entry; the asserter
@@ -117,6 +122,7 @@ const ALLOWED_CREDENTIAL_KEYS_MAP: Record<keyof ChatGPTAccountCredential, true> 
   openaiDeviceId: true,
   accessToken: true,
   quotaSnapshot: true,
+  capacityReservationProbeAt: true,
 };
 
 const CREDENTIAL_ALLOWED_KEYS: ReadonlySet<string> = new Set(Object.keys(ALLOWED_CREDENTIAL_KEYS_MAP));
@@ -214,6 +220,12 @@ const assertChatGPTAccountCredential = (value: unknown, where: string): void => 
   }
   if (obj.quotaSnapshot !== undefined && obj.quotaSnapshot !== null) {
     assertChatGPTQuotaSnapshotEntryMap(obj.quotaSnapshot, `${where}.quotaSnapshot`);
+  }
+  if (obj.capacityReservationProbeAt !== undefined
+    && (typeof obj.capacityReservationProbeAt !== 'number'
+      || !Number.isFinite(obj.capacityReservationProbeAt)
+      || obj.capacityReservationProbeAt < 0)) {
+    throw new TypeError(`${where}.capacityReservationProbeAt must be a nonnegative finite number`);
   }
 };
 

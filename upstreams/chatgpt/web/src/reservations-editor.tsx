@@ -27,6 +27,7 @@ const RESERVATION_HELP_KEYS = [
   'unknown',
   'noReset',
   'refresh',
+  'staleProbe',
 ] as const;
 
 export function ChatGPTCapacityReservations({
