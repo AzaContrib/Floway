@@ -2,9 +2,12 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 
 import {
   autoQuotaRefreshCooldownMs,
+  autoQuotaRefreshSecondaryCooldownMs,
   CHATGPT_AUTO_QUOTA_REFRESH_PROMPT,
   claimChatGPTAutoQuotaRefresh,
   DEFAULT_CHATGPT_PRIMARY_WINDOW_MS,
+  DEFAULT_CHATGPT_SECONDARY_WINDOW_MS,
+  getChatGPTAutoQuotaRefreshTriggers,
   selectSmallestChatGPTModel,
   shouldTriggerChatGPTAutoQuotaRefresh,
 } from '../src/auto-quota-refresh.ts';
@@ -114,7 +117,25 @@ describe('shouldTriggerChatGPTAutoQuotaRefresh', () => {
     }, NOW)).toBe(true);
   });
 
-  test('skips when secondary window is exhausted and not yet reset', () => {
+  test('triggers on secondary (weekly) 0% used or expired reset while primary is active', () => {
+    expect(getChatGPTAutoQuotaRefreshTriggers({
+      ...base,
+      primary_used_percent: 45,
+      primary_reset_after_at: new Date(NOW + 3_600_000).toISOString(),
+      secondary_window_minutes: 10_080,
+      secondary_used_percent: 0,
+    }, NOW)).toEqual({ primary: false, secondary: true });
+    expect(getChatGPTAutoQuotaRefreshTriggers({
+      ...base,
+      primary_used_percent: 45,
+      primary_reset_after_at: new Date(NOW + 3_600_000).toISOString(),
+      secondary_window_minutes: 10_080,
+      secondary_used_percent: 100,
+      secondary_reset_after_at: new Date(NOW).toISOString(),
+    }, NOW)).toEqual({ primary: false, secondary: true });
+  });
+
+  test('skips when either window is exhausted and not yet reset', () => {
     expect(shouldTriggerChatGPTAutoQuotaRefresh({
       ...base,
       primary_used_percent: 0,
@@ -128,6 +149,13 @@ describe('shouldTriggerChatGPTAutoQuotaRefresh', () => {
     }, NOW)).toBe(false);
     expect(shouldTriggerChatGPTAutoQuotaRefresh({
       ...base,
+      primary_used_percent: 100,
+      primary_reset_after_at: new Date(NOW + 60_000).toISOString(),
+      secondary_window_minutes: 10_080,
+      secondary_used_percent: 0,
+    }, NOW)).toBe(false);
+    expect(shouldTriggerChatGPTAutoQuotaRefresh({
+      ...base,
       primary_used_percent: 0,
       secondary_used_percent: 100,
       secondary_reset_after_at: new Date(NOW - 1000).toISOString(),
@@ -136,10 +164,13 @@ describe('shouldTriggerChatGPTAutoQuotaRefresh', () => {
 });
 
 describe('autoQuotaRefreshCooldownMs', () => {
-  test('uses primary window minutes when positive and falls back to 5h', () => {
+  test('uses primary and secondary window minutes when positive and falls back to defaults', () => {
     expect(autoQuotaRefreshCooldownMs({ observed_at: '', primary_window_minutes: 180 })).toBe(180 * 60_000);
     expect(autoQuotaRefreshCooldownMs({ observed_at: '', primary_window_minutes: 0 })).toBe(DEFAULT_CHATGPT_PRIMARY_WINDOW_MS);
     expect(autoQuotaRefreshCooldownMs(undefined)).toBe(DEFAULT_CHATGPT_PRIMARY_WINDOW_MS);
+    expect(autoQuotaRefreshSecondaryCooldownMs({ observed_at: '', secondary_window_minutes: 10_080 })).toBe(10_080 * 60_000);
+    expect(autoQuotaRefreshSecondaryCooldownMs({ observed_at: '', secondary_window_minutes: 0 })).toBe(DEFAULT_CHATGPT_SECONDARY_WINDOW_MS);
+    expect(autoQuotaRefreshSecondaryCooldownMs(undefined)).toBe(DEFAULT_CHATGPT_SECONDARY_WINDOW_MS);
   });
 });
 
@@ -189,6 +220,59 @@ describe('claimChatGPTAutoQuotaRefresh', () => {
 
     const third = await claimChatGPTAutoQuotaRefresh(store.repo.upstreams, 'chatgpt', 'account', new Date(NOW + 300 * 60_000));
     expect(third).toEqual({ claimed: true, openaiDeviceId: '11111111-2222-4333-8444-555555555555' });
+  });
+
+  test('tracks primary and secondary cooldowns independently and stamps both when both trigger', async () => {
+    const bothIdle: ChatGPTQuotaSnapshot = {
+      observed_at: new Date(NOW).toISOString(),
+      active_limit: 'codex',
+      primary_used_percent: 0,
+      primary_window_minutes: 300,
+      secondary_used_percent: 0,
+      secondary_window_minutes: 10_080,
+    };
+    const store = createStatefulRepo(buildChatGPTRecord({ enabled: true }, {
+      codex: { fetchedAt: NOW, data: bothIdle },
+    }));
+
+    expect((await claimChatGPTAutoQuotaRefresh(store.repo.upstreams, 'chatgpt', 'account', new Date(NOW))).claimed).toBe(true);
+    expect(store.current().state).toMatchObject({
+      accounts: [{ autoQuotaRefreshAt: NOW, autoQuotaRefreshSecondaryAt: NOW }],
+    });
+
+    // After 6h, primary cooldown elapsed (secondary still inside 7d cooldown).
+    expect((await claimChatGPTAutoQuotaRefresh(store.repo.upstreams, 'chatgpt', 'account', new Date(NOW + 360 * 60_000))).claimed).toBe(true);
+    expect(store.current().state).toMatchObject({
+      accounts: [{ autoQuotaRefreshAt: NOW + 360 * 60_000, autoQuotaRefreshSecondaryAt: NOW }],
+    });
+
+    // When primary is active and only secondary is idle, a weekly ping does not overwrite primary timestamp.
+    const secondaryOnlyStore = createStatefulRepo(buildChatGPTRecord({ enabled: true }, {
+      codex: {
+        fetchedAt: NOW,
+        data: {
+          observed_at: new Date(NOW).toISOString(),
+          active_limit: 'codex',
+          primary_used_percent: 50,
+          primary_window_minutes: 300,
+          primary_reset_after_at: new Date(NOW + 3_600_000).toISOString(),
+          secondary_used_percent: 0,
+          secondary_window_minutes: 10_080,
+        },
+      },
+    }));
+    expect((await claimChatGPTAutoQuotaRefresh(secondaryOnlyStore.repo.upstreams, 'chatgpt', 'account', new Date(NOW))).claimed).toBe(true);
+    expect(secondaryOnlyStore.current().state).toMatchObject({
+      accounts: [{ autoQuotaRefreshSecondaryAt: NOW }],
+    });
+    expect((secondaryOnlyStore.current().state as { accounts: Array<{ autoQuotaRefreshAt?: number }> }).accounts[0]?.autoQuotaRefreshAt).toBeUndefined();
+    // 30m later: primary is still active, secondary is inside 7d cooldown.
+    expect((await claimChatGPTAutoQuotaRefresh(secondaryOnlyStore.repo.upstreams, 'chatgpt', 'account', new Date(NOW + 30 * 60_000))).claimed).toBe(false);
+    // 2h later: primary reset passed, so primary triggers independently without resetting secondary cooldown.
+    expect((await claimChatGPTAutoQuotaRefresh(secondaryOnlyStore.repo.upstreams, 'chatgpt', 'account', new Date(NOW + 2 * 60 * 60_000))).claimed).toBe(true);
+    expect(secondaryOnlyStore.current().state).toMatchObject({
+      accounts: [{ autoQuotaRefreshAt: NOW + 2 * 60 * 60_000, autoQuotaRefreshSecondaryAt: NOW }],
+    });
   });
 });
 

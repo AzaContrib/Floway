@@ -23,43 +23,72 @@ import { headersToPlainEntries } from '@floway-dev/pipeline';
 import type { UpstreamRuntimeRepo, UpstreamStateRepo } from '@floway-dev/upstream';
 
 export const DEFAULT_CHATGPT_PRIMARY_WINDOW_MS = 5 * 60 * 60 * 1000;
+export const DEFAULT_CHATGPT_SECONDARY_WINDOW_MS = 7 * 24 * 60 * 60 * 1000;
 export const CHATGPT_AUTO_QUOTA_REFRESH_PROMPT = "echo 'hi'";
 const CHATGPT_AUTO_QUOTA_REFRESH_INSTRUCTIONS = 'Reply with the requested minimal output.';
 const LOWEST_REASONING_EFFORT_ORDER = ['none', 'minimal', 'low'] as const;
 
-// A quota snapshot is ready for an auto-refresh wake-up ping when:
-// - The primary window exists (window_minutes is absent or > 0).
-// - The secondary (weekly) window is not currently exhausted.
-// - The primary window is either expired (reset_after_at <= now) or unused (used_percent === 0).
+export interface ChatGPTAutoQuotaRefreshTriggers {
+  readonly primary: boolean;
+  readonly secondary: boolean;
+}
+
+const isWindowPresent = (windowMinutes: number | undefined): boolean =>
+  windowMinutes === undefined || (Number.isFinite(windowMinutes) && windowMinutes > 0);
+
+const isWindowExhausted = (
+  usedPercent: number | undefined,
+  windowMinutes: number | undefined,
+  resetAfterAt: string | undefined,
+  nowMs: number,
+): boolean => {
+  if (!isWindowPresent(windowMinutes)) return false;
+  if (usedPercent === undefined || !Number.isFinite(usedPercent) || usedPercent < 100) return false;
+  const resetMs = resetAfterAt === undefined ? Number.NaN : Date.parse(resetAfterAt);
+  // An undated exhausted window or one resetting in the future blocks a ping
+  // because sending inference would only receive 429.
+  return !Number.isFinite(resetMs) || resetMs <= 0 || resetMs > nowMs;
+};
+
+const isWindowIdleOrExpired = (
+  usedPercent: number | undefined,
+  windowMinutes: number | undefined,
+  resetAfterAt: string | undefined,
+  nowMs: number,
+): boolean => {
+  if (!isWindowPresent(windowMinutes)) return false;
+  if (resetAfterAt !== undefined) {
+    const resetMs = Date.parse(resetAfterAt);
+    if (Number.isFinite(resetMs) && resetMs > 0 && resetMs <= nowMs) return true;
+  }
+  return usedPercent === 0;
+};
+
+// Evaluates which quota windows are ready for an auto-refresh wake-up ping.
+// If either present window is currently exhausted, neither can be refreshed.
+export const getChatGPTAutoQuotaRefreshTriggers = (
+  snapshot: ChatGPTQuotaSnapshot | undefined,
+  nowMs: number,
+): ChatGPTAutoQuotaRefreshTriggers => {
+  if (snapshot === undefined) return { primary: false, secondary: false };
+  if (
+    isWindowExhausted(snapshot.primary_used_percent, snapshot.primary_window_minutes, snapshot.primary_reset_after_at, nowMs)
+    || isWindowExhausted(snapshot.secondary_used_percent, snapshot.secondary_window_minutes, snapshot.secondary_reset_after_at, nowMs)
+  ) {
+    return { primary: false, secondary: false };
+  }
+  return {
+    primary: isWindowIdleOrExpired(snapshot.primary_used_percent, snapshot.primary_window_minutes, snapshot.primary_reset_after_at, nowMs),
+    secondary: isWindowIdleOrExpired(snapshot.secondary_used_percent, snapshot.secondary_window_minutes, snapshot.secondary_reset_after_at, nowMs),
+  };
+};
+
 export const shouldTriggerChatGPTAutoQuotaRefresh = (
   snapshot: ChatGPTQuotaSnapshot | undefined,
   nowMs: number,
 ): boolean => {
-  if (snapshot === undefined) return false;
-  if (snapshot.primary_window_minutes !== undefined && !(snapshot.primary_window_minutes > 0)) {
-    return false;
-  }
-  if (
-    snapshot.secondary_used_percent !== undefined
-    && Number.isFinite(snapshot.secondary_used_percent)
-    && snapshot.secondary_used_percent >= 100
-  ) {
-    const secondaryResetMs = snapshot.secondary_reset_after_at === undefined
-      ? Number.NaN
-      : Date.parse(snapshot.secondary_reset_after_at);
-    // An undated exhausted secondary window or one resetting in the future
-    // means the account is weekly-limited and a ping would only receive 429.
-    if (!Number.isFinite(secondaryResetMs) || secondaryResetMs <= 0 || secondaryResetMs > nowMs) {
-      return false;
-    }
-  }
-  if (snapshot.primary_reset_after_at !== undefined) {
-    const primaryResetMs = Date.parse(snapshot.primary_reset_after_at);
-    if (Number.isFinite(primaryResetMs) && primaryResetMs > 0 && primaryResetMs <= nowMs) {
-      return true;
-    }
-  }
-  return snapshot.primary_used_percent === 0;
+  const triggers = getChatGPTAutoQuotaRefreshTriggers(snapshot, nowMs);
+  return triggers.primary || triggers.secondary;
 };
 
 export const autoQuotaRefreshCooldownMs = (snapshot: ChatGPTQuotaSnapshot | undefined): number => {
@@ -68,6 +97,14 @@ export const autoQuotaRefreshCooldownMs = (snapshot: ChatGPTQuotaSnapshot | unde
     return minutes * 60_000;
   }
   return DEFAULT_CHATGPT_PRIMARY_WINDOW_MS;
+};
+
+export const autoQuotaRefreshSecondaryCooldownMs = (snapshot: ChatGPTQuotaSnapshot | undefined): number => {
+  const minutes = snapshot?.secondary_window_minutes;
+  if (minutes !== undefined && Number.isFinite(minutes) && minutes > 0) {
+    return minutes * 60_000;
+  }
+  return DEFAULT_CHATGPT_SECONDARY_WINDOW_MS;
 };
 
 // Base input+output token cost used to rank catalog models when the operator
@@ -131,19 +168,24 @@ export const claimChatGPTAutoQuotaRefresh = async (
       return current;
     }
     const snapshot = account.quotaSnapshot?.codex?.data;
-    if (!shouldTriggerChatGPTAutoQuotaRefresh(snapshot, nowMs)) {
-      result = { claimed: false };
-      return current;
-    }
-    const lastRefreshAt = account.autoQuotaRefreshAt;
-    if (lastRefreshAt !== undefined && nowMs - lastRefreshAt < autoQuotaRefreshCooldownMs(snapshot)) {
+    const triggers = getChatGPTAutoQuotaRefreshTriggers(snapshot, nowMs);
+    const claimPrimary = triggers.primary && (
+      account.autoQuotaRefreshAt === undefined
+      || nowMs - account.autoQuotaRefreshAt >= autoQuotaRefreshCooldownMs(snapshot)
+    );
+    const claimSecondary = triggers.secondary && (
+      account.autoQuotaRefreshSecondaryAt === undefined
+      || nowMs - account.autoQuotaRefreshSecondaryAt >= autoQuotaRefreshSecondaryCooldownMs(snapshot)
+    );
+    if (!claimPrimary && !claimSecondary) {
       result = { claimed: false };
       return current;
     }
     result = { claimed: true, openaiDeviceId: account.openaiDeviceId };
     return replaceChatGPTAccount(state, idx, entry => ({
       ...entry,
-      autoQuotaRefreshAt: nowMs,
+      ...(claimPrimary ? { autoQuotaRefreshAt: nowMs } : {}),
+      ...(claimSecondary ? { autoQuotaRefreshSecondaryAt: nowMs } : {}),
     }));
   });
   return result;
