@@ -6,6 +6,7 @@ import {
   type ChatGPTRecord,
 } from './account';
 import openaiIconUrl from './assets/openai.svg?no-inline';
+import { normalizeAutoQuotaRefresh, validateAutoQuotaRefresh } from './auto-quota-refresh';
 import { ChatGPTConfig } from './config-section';
 import { normalizeReservationMap, validateReservationMap } from './reservations';
 import { resolveUpstreamMetricDisplays } from '@floway-dev/upstream-chatgpt-shared';
@@ -33,7 +34,7 @@ export const chatgptWebRegistration = defineUpstreamWebRegistration<ChatGPTRecor
   displayName: 'ChatGPT',
   icon: { kind: 'svg', url: openaiIconUrl, maskSize: '80% 80%' },
   isOAuth: true,
-  editableOAuthConfigKeys: ['capacityReservations'],
+  editableOAuthConfigKeys: ['capacityReservations', 'autoQuotaRefresh'],
   supportsUsageRefresh: true,
   supportsExternalWebSearch: true,
   formatSummary: (record, t) => {
@@ -93,16 +94,26 @@ export const chatgptWebRegistration = defineUpstreamWebRegistration<ChatGPTRecor
       ...(source.config.capacityReservations === undefined
         ? {}
         : { capacityReservations: structuredClone(source.config.capacityReservations) }),
+      ...(source.config.autoQuotaRefresh === undefined
+        ? {}
+        : { autoQuotaRefresh: structuredClone(source.config.autoQuotaRefresh) }),
     },
     state: { accounts: [] },
   }),
   prepareFormConfig: record => structuredClone(record.config),
   normalizeSubmitConfig: config => {
-    const copy = structuredClone(config);
-    if (config.capacityReservations === undefined) return copy;
-    const reservations = normalizeReservationMap(config.capacityReservations);
-    if (!reservations.ok) throw new TypeError('Invalid ChatGPT capacity reservations');
-    return { ...copy, capacityReservations: reservations.value };
+    let copy = structuredClone(config);
+    if (config.capacityReservations !== undefined) {
+      const reservations = normalizeReservationMap(config.capacityReservations);
+      if (!reservations.ok) throw new TypeError('Invalid ChatGPT capacity reservations');
+      copy = { ...copy, capacityReservations: reservations.value };
+    }
+    if (config.autoQuotaRefresh !== undefined) {
+      const autoRefresh = normalizeAutoQuotaRefresh(config.autoQuotaRefresh);
+      if (!autoRefresh.ok) throw new TypeError('Invalid ChatGPT auto quota refresh settings');
+      copy = { ...copy, autoQuotaRefresh: autoRefresh.value };
+    }
+    return copy;
   },
   validateForm: (values, mode, ctx) => {
     if (mode === 'create' && values.config.accounts.length === 0) {
@@ -113,6 +124,13 @@ export const chatgptWebRegistration = defineUpstreamWebRegistration<ChatGPTRecor
         code: 'custom',
         message: 'upstreamVendors.chatgpt.editor.reservations.validation.invalid',
         path: ['config', 'capacityReservations'],
+      });
+    }
+    if (!validateAutoQuotaRefresh(values.config.autoQuotaRefresh)) {
+      ctx.addIssue({
+        code: 'custom',
+        message: 'upstreamVendors.chatgpt.editor.autoQuotaRefresh.validation.invalid',
+        path: ['config', 'autoQuotaRefresh'],
       });
     }
   },

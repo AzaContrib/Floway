@@ -44,6 +44,16 @@ describe('assertChatGPTUpstreamState', () => {
       })).toThrow(/capacityReservationProbeAt/);
     }
   });
+  test('accepts optional autoQuotaRefreshAt and rejects invalid values', () => {
+    expect(() => assertChatGPTUpstreamState({
+      accounts: [{ ...goodAccount, autoQuotaRefreshAt: 0 }],
+    })).not.toThrow();
+    for (const value of [-1, 'soon', null, Number.NaN]) {
+      expect(() => assertChatGPTUpstreamState({
+        accounts: [{ ...goodAccount, autoQuotaRefreshAt: value }],
+      })).toThrow(/autoQuotaRefreshAt/);
+    }
+  });
   test('rejects malformed accessToken', () => {
     expect(() => assertChatGPTUpstreamState({
       accounts: [{ ...goodAccount, accessToken: { token: 'at', expiresAt: 'soon', refreshedAt: 'x' } }],

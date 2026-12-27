@@ -60,6 +60,23 @@ export const chatgptWebEn = {
         staleProbe: 'Blocked readings at least 5 minutes old admit at most one probe request every 5 minutes so an early server-side reset can refresh the reading. A probe can use some of the reserved capacity.',
       },
     },
+    autoQuotaRefresh: {
+      title: 'Auto quota refresh',
+      description: 'Send a tiny wake-up message when the primary quota window is idle or expired so the next timer starts early.',
+      enabled: 'Enable auto quota refresh',
+      enabledDescription: 'Automatically send "echo \'hi\'" to start a fresh 5-hour quota window.',
+      modelLabel: 'Model override',
+      modelPlaceholder: 'Auto (smallest available model)',
+      validation: {
+        invalid: 'Enter valid auto quota refresh settings.',
+      },
+      help: {
+        trigger: 'Triggers when the codex primary window has expired or reports 0% used.',
+        model: 'Leave the model blank to pick the lowest-cost model from the account catalog.',
+        scheduled: 'Runs during scheduled usage refresh; enable a usage refresh interval on this upstream.',
+        cooldown: 'Skips sending when the secondary (weekly) window is exhausted, and sends at most once per primary window length.',
+      },
+    },
     resetCards: {
       title: 'Reset cards',
       available: '{{count, number}} available',

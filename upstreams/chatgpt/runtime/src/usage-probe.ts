@@ -1,5 +1,6 @@
 import { ensureChatGPTAccessToken, mintChatGPTAccessToken } from './access-token.ts';
 import { ChatGPTOAuthSessionTerminatedError } from './auth/oauth.ts';
+import { maybeRunChatGPTAutoQuotaRefresh } from './auto-quota-refresh.ts';
 import { assertChatGPTUpstreamRecord } from './config.ts';
 import { CHATGPT_BACKEND_BASE, CHATGPT_USER_AGENT } from './constants.ts';
 import { putChatGPTQuota } from './quota.ts';
@@ -90,7 +91,18 @@ export const runChatGPTScheduledTask = async (record: UpstreamRecord, options: U
       },
     });
     if (!response.ok) throw new Error(`ChatGPT usage returned ${response.status}: ${(await response.text()).slice(0, 256)}`);
-    const snapshots = parseChatGPTUsage(await response.json(), new Date());
+    const now = new Date();
+    const snapshots = parseChatGPTUsage(await response.json(), now);
     for (const snapshot of snapshots) await putChatGPTQuota(repo, record.id, accountId, snapshot);
+    if (record.config.autoQuotaRefresh?.enabled) {
+      await maybeRunChatGPTAutoQuotaRefresh({
+        record,
+        repo,
+        fetcher,
+        accessToken: access.token,
+        accountId,
+        now,
+      });
+    }
   });
 };

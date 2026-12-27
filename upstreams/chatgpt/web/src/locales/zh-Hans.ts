@@ -60,6 +60,23 @@ export const chatgptWebZhHans = {
         staleProbe: '阻止读数至少 5 分钟后，每 5 分钟最多放行一个探测请求，让服务端提前重置后可以刷新读数。探测请求可能消耗部分预留容量。',
       },
     },
+    autoQuotaRefresh: {
+      title: '自动配额刷新',
+      description: '在主配额窗口空闲或已过期时发送一条极小的唤醒消息，提前启动下一轮计时器。',
+      enabled: '启用自动配额刷新',
+      enabledDescription: '自动发送 "echo \'hi\'" 以提前开启新的 5 小时配额窗口。',
+      modelLabel: '模型覆盖',
+      modelPlaceholder: '自动（最小可用模型）',
+      validation: {
+        invalid: '请输入有效的自动配额刷新设置。',
+      },
+      help: {
+        trigger: '当 codex 主窗口已过期或已用百分比为 0% 时触发。',
+        model: '留空时自动从账号模型目录中选择成本最低的模型。',
+        scheduled: '在定时用量刷新期间运行；请先为此上游启用用量刷新间隔。',
+        cooldown: '当次窗口（周限额）耗尽时跳过，且每个主窗口周期最多发送一次。',
+      },
+    },
     resetCards: {
       title: '重置卡',
       available: '{{count, number}} 张可用',

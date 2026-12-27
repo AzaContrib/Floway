@@ -22,9 +22,15 @@ export interface ChatGPTAccountIdentity {
 // cushion. The wire shape stays array-of-accounts so a future fan-out /
 // round-robin pool feature can widen the tuple without a schema migration;
 // ordering is operator-controlled and stable.
+export interface ChatGPTAutoQuotaRefreshConfig {
+  enabled: boolean;
+  model?: string;
+}
+
 export interface ChatGPTUpstreamConfig {
   accounts: [ChatGPTAccountIdentity];
   capacityReservations?: Record<string, { primary?: number; secondary?: number }>;
+  autoQuotaRefresh?: ChatGPTAutoQuotaRefreshConfig;
 }
 
 export type ChatGPTUpstreamRecord = UpstreamRecord & {
@@ -34,7 +40,17 @@ export type ChatGPTUpstreamRecord = UpstreamRecord & {
 
 const IDENTITY_KEYS: readonly (keyof ChatGPTAccountIdentity)[] = ['email', 'chatgptAccountId', 'chatgptUserId', 'planType'];
 
-const CONFIG_KEYS_SET: ReadonlySet<string> = new Set(['accounts', 'capacityReservations']);
+const CONFIG_KEYS_SET: ReadonlySet<string> = new Set(['accounts', 'capacityReservations', 'autoQuotaRefresh']);
+const AUTO_QUOTA_REFRESH_KEYS_SET: ReadonlySet<string> = new Set(['enabled', 'model']);
+function assertAutoQuotaRefresh(value: unknown): asserts value is ChatGPTAutoQuotaRefreshConfig {
+  const settings = assertAllowedObjectKeys(value, 'ChatGPT autoQuotaRefresh', AUTO_QUOTA_REFRESH_KEYS_SET);
+  if (typeof settings.enabled !== 'boolean') {
+    throw new TypeError('ChatGPT autoQuotaRefresh.enabled must be a boolean');
+  }
+  if (settings.model !== undefined && (typeof settings.model !== 'string' || settings.model.trim() === '' || settings.model.trim() !== settings.model)) {
+    throw new TypeError('ChatGPT autoQuotaRefresh.model must be a non-empty trimmed string');
+  }
+}
 function assertReservations(value: unknown): asserts value is NonNullable<ChatGPTUpstreamConfig['capacityReservations']> {
   const reservations = requireObject(value, 'ChatGPT capacityReservations');
   for (const [limit, windows] of Object.entries(reservations)) {
@@ -66,7 +82,11 @@ export const patchChatGPTConfig = (
   let config = current;
   if (patch.capacityReservations !== undefined) {
     assertReservations(patch.capacityReservations);
-    config = { ...current, capacityReservations: patch.capacityReservations };
+    config = { ...config, capacityReservations: patch.capacityReservations };
+  }
+  if (patch.autoQuotaRefresh !== undefined) {
+    assertAutoQuotaRefresh(patch.autoQuotaRefresh);
+    config = { ...config, autoQuotaRefresh: patch.autoQuotaRefresh };
   }
   if (patch.accounts === undefined) return config;
   if (!Array.isArray(patch.accounts) || patch.accounts.length !== 1) {
@@ -95,6 +115,7 @@ export function assertChatGPTUpstreamConfig(value: unknown): asserts value is Ch
   // key is persisted. Reject unknown keys to keep the on-disk shape closed.
   const obj = assertAllowedObjectKeys(value, 'ChatGPTUpstreamConfig', CONFIG_KEYS_SET);
   if (obj.capacityReservations !== undefined) assertReservations(obj.capacityReservations);
+  if (obj.autoQuotaRefresh !== undefined) assertAutoQuotaRefresh(obj.autoQuotaRefresh);
   if (!Array.isArray(obj.accounts)) {
     throw new TypeError('ChatGPTUpstreamConfig.accounts must be an array');
   }

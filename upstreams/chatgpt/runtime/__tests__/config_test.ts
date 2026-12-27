@@ -53,6 +53,25 @@ describe('patchChatGPTConfig', () => {
     expect(() => patchChatGPTConfig(good, { capacityReservations })).toThrow(/capacityReservations/);
   });
 
+  test('replaces autoQuotaRefresh independently of reservations and identity edits', () => {
+    const autoQuotaRefresh = { enabled: true, model: 'gpt-6-luna' };
+    const updated = patchChatGPTConfig(good, { autoQuotaRefresh });
+    expect(updated).toEqual({ ...good, autoQuotaRefresh });
+    const withReservations = patchChatGPTConfig(updated, { capacityReservations: { codex: { primary: 10 } } });
+    expect(withReservations.autoQuotaRefresh).toEqual(autoQuotaRefresh);
+    expect(withReservations.capacityReservations).toEqual({ codex: { primary: 10 } });
+    expect(patchChatGPTConfig(withReservations, { autoQuotaRefresh: { enabled: false } }).autoQuotaRefresh)
+      .toEqual({ enabled: false });
+  });
+
+  test.each<[unknown]>([
+    [null], [[]], [{}], [{ enabled: 'yes' }], [{ enabled: true, extra: 1 }],
+    [{ enabled: true, model: '' }], [{ enabled: true, model: ' gpt-6-luna ' }],
+  ])('rejects invalid autoQuotaRefresh on create and patch: %j', autoQuotaRefresh => {
+    expect(() => assertChatGPTUpstreamRecord(wrap({ ...good, autoQuotaRefresh }))).toThrow(/autoQuotaRefresh/);
+    expect(() => patchChatGPTConfig(good, { autoQuotaRefresh })).toThrow(/autoQuotaRefresh/);
+  });
+
   test('preserves a null account ID and rejects account ID changes', () => {
     const withoutAccountId: ChatGPTUpstreamConfig = {
       accounts: [{ ...goodAccount, chatgptAccountId: null }],

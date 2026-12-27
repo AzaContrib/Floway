@@ -93,6 +93,10 @@ export interface ChatGPTAccountCredential {
   // early server-side reset can refresh the reading without bypassing the
   // reservation on every request.
   capacityReservationProbeAt?: number;
+  // Unix ms of the last scheduled auto quota refresh ping sent to start a new
+  // quota window early. Bounds pings so rounded zero-percent readings or errors
+  // cannot trigger repeated requests within the same window.
+  autoQuotaRefreshAt?: number;
 }
 
 // Account-pool state. v1 always carries exactly one entry; the asserter
@@ -123,6 +127,7 @@ const ALLOWED_CREDENTIAL_KEYS_MAP: Record<keyof ChatGPTAccountCredential, true> 
   accessToken: true,
   quotaSnapshot: true,
   capacityReservationProbeAt: true,
+  autoQuotaRefreshAt: true,
 };
 
 const CREDENTIAL_ALLOWED_KEYS: ReadonlySet<string> = new Set(Object.keys(ALLOWED_CREDENTIAL_KEYS_MAP));
@@ -226,6 +231,12 @@ const assertChatGPTAccountCredential = (value: unknown, where: string): void => 
       || !Number.isFinite(obj.capacityReservationProbeAt)
       || obj.capacityReservationProbeAt < 0)) {
     throw new TypeError(`${where}.capacityReservationProbeAt must be a nonnegative finite number`);
+  }
+  if (obj.autoQuotaRefreshAt !== undefined
+    && (typeof obj.autoQuotaRefreshAt !== 'number'
+      || !Number.isFinite(obj.autoQuotaRefreshAt)
+      || obj.autoQuotaRefreshAt < 0)) {
+    throw new TypeError(`${where}.autoQuotaRefreshAt must be a nonnegative finite number`);
   }
 };
 

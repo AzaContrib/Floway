@@ -20,6 +20,7 @@ export {
   assertChatGPTUpstreamRecord,
   patchChatGPTConfig,
   type ChatGPTAccountIdentity,
+  type ChatGPTAutoQuotaRefreshConfig,
   type ChatGPTUpstreamConfig,
 } from './config.ts';
 export { pricingForChatGPTPublicModelId } from './pricing.ts';
