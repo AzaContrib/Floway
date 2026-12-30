@@ -67,12 +67,12 @@ const accumulateToolCalls = (choice: ChoiceAccumulator, value: OpenAIChatComplet
     const fn = toolCall.function;
     const custom = toolCall.custom;
     const current: ToolCallAccumulator = choice.toolCalls.get(toolCall.index) ?? { id: '', name: '', arguments: '', type: 'function', extras: {} };
-    if (toolCall.id !== undefined) current.id = toolCall.id;
-    // A later fragment may repeat `name: ""`; an empty name never renames an open call.
-    if (fn?.name !== undefined && fn.name !== '') current.name = fn.name;
-    if (fn?.arguments !== undefined) current.arguments += fn.arguments;
-    if (custom?.name !== undefined && custom.name !== '') current.name = custom.name;
-    if (custom?.input !== undefined) current.arguments += custom.input;
+    if (typeof toolCall.id === 'string' && toolCall.id !== '') current.id = toolCall.id;
+    // A later fragment may repeat `name: ""` or `name: null`; only a non-empty string renames an open call.
+    if (typeof fn?.name === 'string' && fn.name !== '') current.name = fn.name;
+    if (typeof fn?.arguments === 'string') current.arguments += fn.arguments;
+    if (typeof custom?.name === 'string' && custom.name !== '') current.name = custom.name;
+    if (typeof custom?.input === 'string') current.arguments += custom.input;
     if (toolCall.type !== undefined) current.type = toolCall.type;
     const previousProviderFields = current.extras.provider_specific_fields;
     for (const [key, value] of Object.entries(toolCall)) {
@@ -232,8 +232,8 @@ export const createOpenAIChatCompletionsEventAccumulator = (): OpenAIChatComplet
       if (delta.reasoning_details != null) choice.reasoningDetails = accumulateReasoningDetails(choice.reasoningDetails, delta.reasoning_details);
       if (delta.function_call !== undefined) {
         const call = choice.functionCall ??= { name: '', arguments: '' };
-        if (delta.function_call.name !== undefined) call.name = delta.function_call.name;
-        if (delta.function_call.arguments !== undefined) call.arguments += delta.function_call.arguments;
+        if (typeof delta.function_call.name === 'string' && delta.function_call.name !== '') call.name = delta.function_call.name;
+        if (typeof delta.function_call.arguments === 'string') call.arguments += delta.function_call.arguments;
       }
       if (streamed.logprobs != null) {
         const logprobs = choice.logprobs ??= { content: null, refusal: null };

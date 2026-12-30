@@ -386,14 +386,15 @@ export const readOpenAIChatCompletionsEvents = async function* (
       choice.currentTool = tool;
     }
     const fn: ToolFragment | undefined = call.custom ?? call.function;
-    if (call.id !== undefined) tool.id = call.id;
-    // A later fragment may repeat `name: ""`; the official SDK only adopts a non-empty name, so an
-    // empty one never renames a call that is already open.
+    if (typeof call.id === 'string' && call.id !== '') tool.id = call.id;
+    // A later fragment may repeat `name: ""` or `name: null`; the official SDK only adopts a
+    // non-empty string name, so neither renames a call that is already open or satisfies creation.
     // https://github.com/openai/openai-node/blob/7423ac3e9351c46300cd094479cded5551a72eb4/src/lib/ChatCompletionStream.ts#L2104-L2106
-    if (fn?.name !== undefined && fn.name !== '') tool.name = fn.name;
-    const fragment = fn?.arguments ?? fn?.input;
+    if (typeof fn?.name === 'string' && fn.name !== '') tool.name = fn.name;
+    const rawFragment = fn?.arguments ?? fn?.input;
+    const fragment = typeof rawFragment === 'string' ? rawFragment : undefined;
     let textFragmentId: TextFragmentId | undefined;
-    if (typeof fragment === 'string' && fragment !== '') {
+    if (fragment !== undefined && fragment !== '') {
       let field: ReadFieldStates['text'];
       if (call.index === -1) {
         const state = choice.fieldState.function_call ??= {};

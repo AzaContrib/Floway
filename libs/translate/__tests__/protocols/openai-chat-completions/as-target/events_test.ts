@@ -199,3 +199,16 @@ test('preserves string-valued SSE error messages and ignores empty or null error
   ]);
   expect(okTurns.get(0)).toMatchObject({ role: 'assistant', content: 'ok' });
 });
+
+test('ignores null tool call name, id, and arguments across streaming fragments', async () => {
+  const result = await traceTools([
+    chunk([{ index: 0, delta: { tool_calls: [{ index: 0, id: 'call_ws', type: 'function', function: { name: null, arguments: '{"q":' } }] }, finish_reason: null } as unknown as OpenAIChatCompletionsStreamEvent['choices'][number]]),
+    chunk([{ index: 0, delta: { tool_calls: [{ index: 0, id: null, function: { name: 'web_search', arguments: null } }] }, finish_reason: null } as unknown as OpenAIChatCompletionsStreamEvent['choices'][number]]),
+    chunk([{ index: 0, delta: { tool_calls: [{ index: 0, id: null, function: { name: null, arguments: '"x"}' } }] }, finish_reason: 'tool_calls' } as unknown as OpenAIChatCompletionsStreamEvent['choices'][number]]),
+  ]);
+
+  expect(result.assigns.filter(record => record.path.at(-1) === 'name').map(record => record.value)).not.toContain(null);
+  expect(result.finalized.targetTurn).toMatchObject({
+    tool_calls: [{ id: 'call_ws', type: 'function', function: { name: 'web_search', arguments: '{"q":"x"}' } }],
+  });
+});

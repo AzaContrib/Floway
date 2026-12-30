@@ -205,3 +205,14 @@ test('ignores empty-string finish_reason chunks and rejects string-valued SSE er
     'rate limit',
   );
 });
+
+test('ignores null tool call name, id, and arguments fragments when reassembling', async () => {
+  const result = await reassembleOpenAIChatCompletionsEvents(makeEvents([
+    { data: { id: 'c', model: 'm', choices: [{ index: 0, delta: { tool_calls: [{ index: 0, id: 'call_ws', type: 'function', function: { name: null, arguments: '{"q":' } }] } }] } },
+    { data: { id: 'c', model: 'm', choices: [{ index: 0, delta: { tool_calls: [{ index: 0, id: null, function: { name: 'web_search', arguments: null } }] } }] } },
+    { data: { id: 'c', model: 'm', choices: [{ index: 0, delta: { tool_calls: [{ index: 0, id: null, function: { name: null, arguments: '"x"}' } }] }, finish_reason: 'tool_calls' }] } },
+  ]));
+  assertEquals((result.choices[0].message as OpenAIChatCompletionsAssistantOutputMessageEx).tool_calls?.[0], {
+    id: 'call_ws', type: 'function', function: { name: 'web_search', arguments: '{"q":"x"}' },
+  });
+});
